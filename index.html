@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#1b1a26">
+<title>Kurvenkracher</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23ff7a1a'/><path d='M4 23 14 9h5l-6 14zm10 0L24 9h5L19 23z' fill='white'/></svg>">
+<link rel="stylesheet" href="style.css"></head><body>
+<canvas id="gl"></canvas>
+
+<section id="home" class="screen">
+  <h1>Kurven<br>kracher</h1>
+  <div class="panel">
+    <label for="name">Dein Name</label>
+    <input id="name" maxlength="12" autocomplete="off" spellcheck="false" enterkeyhint="done">
+    <button id="create" class="big">Neues Rennen</button>
+    <div id="rooms"></div>
+    <form id="joinform"><input id="code" maxlength="4" placeholder="Raumcode" aria-label="Raumcode" autocomplete="off" autocapitalize="characters"><button>Beitreten</button></form>
+  </div>
+</section>
+
+<section id="lobby" class="screen" hidden>
+  <div class="panel wide">
+    <div class="col">
+      <header><h2>Raum <b id="lcode"></b></h2><button id="leave" class="ghost">Verlassen</button></header>
+      <ul id="plist"></ul>
+      <p class="lab">Deine Figur</p><div id="drivers"></div>
+    </div>
+    <div class="col">
+      <p class="lab">Strecke</p><div id="tracks"></div>
+      <div class="row"><span class="lab">Runden</span><div id="laps" class="seg"></div></div>
+      <label class="row" for="bots"><span class="lab">Freie Plätze mit Computergegnern füllen</span><input type="checkbox" id="bots"></label>
+      <button id="start" class="big">Rennen starten</button><p id="wait" class="note"></p>
+    </div>
+    <div class="col invite"><p class="lab">Mitspieler einladen</p><div id="qr"></div><p id="url"></p><button id="share">Link teilen</button><p class="note" id="invnote">Mit der Handykamera scannen. Alle müssen im selben WLAN sein.</p></div>
+  </div>
+</section>
+
+<section id="hud" hidden>
+  <div id="place"><b>1</b><small>/4</small></div>
+  <div id="info"><span id="lap"></span><span id="time"></span></div>
+  <canvas id="map" width="220" height="220"></canvas>
+  <ol id="order"></ol>
+  <div id="msg" aria-live="polite"></div><div id="count"></div><div id="left"></div>
+  <div id="speed"><b>0</b> km/h</div>
+  <div id="pad"><div id="knob"></div><span>◀ Lenken ▶</span></div>
+  <button id="item" class="ctl" aria-label="Item benutzen"></button>
+  <button id="drift" class="ctl">Drift</button>
+  <button id="brake" class="ctl">Bremse</button>
+</section>
+
+<section id="results" class="screen" hidden><div class="panel"><h2 id="rtitle"></h2><ol id="rlist"></ol><button id="next" class="big">Weiter zur nächsten Strecke</button><p id="rwait" class="note"></p><button id="rleave" class="ghost">Raum verlassen</button></div></section>
+
+<button id="mute" aria-label="Ton an oder aus"></button><button id="full" aria-label="Vollbild">⛶</button>
+<div id="toast" role="status"></div>
+<script src="vendor/qrcode.js"></script><script type="module" src="js/main.js"></script>
+</body></html>
