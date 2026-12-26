@@ -28,19 +28,22 @@ export const TRACKS = [
   {
     id: 4, name: 'Fridingen', info: 'Mittel · Donautal mit Brücken und Felsen', theme: 'danube',
     pts: [[-40,-135,6],[20,-138,6],[80,-132,6],[124,-106,6],[138,-60,6],[134,-8,7],[140,44,8],[124,90,11],[82,106,14],[42,84,16],[4,64,16],[-32,82,15],[-60,116,13],[-100,122,11],[-134,92,9],[-138,44,7],[-132,-4,6.5],[-138,-56,6],[-124,-104,6],[-88,-130,6]],
-    pads: [[.06,3],[.33,0],[.60,-3],[.87,0]], items: [.04,.27,.52,.78], ice: [], village: [6, 8],
+    pads: [[.06,3],[.35,0],[.60,-3],[.87,0]], items: [.04,.225,.52,.735], ice: [], village: [6, 8],
+    jumps: [[261, 0, 3.8, 14], [731, 2.4, 3.6, 14]],   // Schanzen: [Meter der Kante, Querlage, halbe Breite, Luecke dahinter]
     river: [[-340,-70],[-230,-40],[-135,-2],[-85,8],[-45,-22],[-2,-58],[42,-52],[74,-12],[104,4],[136,-4],[215,-34],[340,10]],
   },
   {
     id: 5, name: 'Pistengaudi', info: 'Schwer · Bergauf und bergab im Skigebiet', theme: 'ski',
     pts: [[-20,-138,4],[44,-140,4],[104,-132,6],[142,-96,10],[138,-48,15],[96,-26,19],[44,-36,22],[-4,-58,24],[-46,-42,26],[-42,2,27],[6,20,26],[62,18,24],[114,34,21],[136,80,17],[100,116,14],[46,104,12],[0,78,11],[-42,92,11],[-86,114,10],[-132,92,9],[-136,40,8],[-108,-4,7],[-122,-52,6],[-136,-98,5],[-88,-134,4]],
-    pads: [[.04,0],[.17,3],[.45,-3],[.90,0]], items: [.08,.30,.50,.74], ice: [[.38,.44],[.66,.72]],
+    pads: [[.04,0],[.17,3],[.45,-3],[.90,0]], items: [.08,.30,.50,.74], ice: [[.345,.385],[.66,.72]],
+    jumps: [[297, 0, 3.8, 13], [511, -2.2, 3.6, 14]],
   },
 ];
 
 const wrap = (a, n) => ((a % n) + n) % n;
 export const angDiff = (a, b) => { let d = (a - b) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
 
+export const RAMP = 9, LIFT = 1.4; // Laenge und Hoehe der Schanzen
 export class Track {
   constructor(id) {
     const def = this.def = TRACKS[id];
@@ -65,6 +68,8 @@ export class Track {
     for (let i = 0; i < N; i++) { const a = wrap(i - 1, N), b = (i + 1) % N; this.h[i] = Math.atan2(this.x[b] - this.x[a], this.z[b] - this.z[a]); }
     for (let i = 0; i < N; i++) this.k[i] = angDiff(this.h[(i + 2) % N], this.h[wrap(i - 2, N)]) / (4 * this.step);
     this.pads = def.pads.map(([f, d]) => ({ s: f * this.len, d }));
+    const snap = v => Math.round(v / this.step) * this.step;
+    this.jumps = (def.jumps || []).map(([s, d, w, gap]) => ({ s: snap(s), d, w, end: snap(s + gap) }));
     this.crystals = [];
     for (const f of def.items) for (const d of [-5.4, -1.8, 1.8, 5.4]) { const p = this.at(f * this.len, d); this.crystals.push({ x: p.x, z: p.z, y: p.y }); }
   }
@@ -86,5 +91,9 @@ export class Track {
     return { i: bi, s, d, h: c.h, y: c.y, cx: c.x, cz: c.z };
   }
   iceAt(s) { const f = s / this.len; return this.def.ice.some(([a, b]) => f > a && f < b); }
+  gapAt(s) { return this.jumps.find(j => s > j.s && s < j.end); }
+  rampAt(s, d) { for (const j of this.jumps) { const f = (s - j.s + RAMP) / RAMP; if (f > 0 && f <= 1 && Math.abs(d - j.d) <= j.w + .3) return f * LIFT; } return 0; }
+  // Hindernisse nie auf Anlauf, Luecke oder Landung legen
+  clear(s, back = false) { const q = wrap(s, this.len); for (const j of this.jumps) if (q > j.s - 34 && q < j.end + 32) return back ? j.s - 36 : j.end + 34; return s; }
   grid(slot) { const back = 7 + slot * 5; const p = this.at(-back, slot % 2 ? 3.2 : -3.2); return { ...p, total: -back }; }
 }

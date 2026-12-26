@@ -1,6 +1,6 @@
 // Baut aus den Streckendaten eine 3D-Welt. Alles wird im Code erzeugt, keine Bilddateien.
 import * as T from '../vendor/three.js';
-import { ROAD, WALL } from '../shared/track.js';
+import { RAMP, LIFT, ROAD, WALL } from '../shared/track.js';
 import { pbr, tiled, glow, reflective } from './pbr.js';
 
 export const THEMES = {
@@ -23,6 +23,7 @@ export function buildWorld(tr) {
   const lam = (color, extra, kind = 'concrete', rx, ry) => { const m = pbr(color, kind, extra, rx, ry); for (const k of ['map', 'normalMap', 'roughnessMap']) keep(m[k]); return keep(m); };
   const lit = (color, k, extra) => keep(glow(color, k, extra));
   const sunDir = new T.Vector3(...th.dir).normalize(), sunCol = new T.Color(th.sun);
+  const theme0 = tr.def.theme;
   const front = o => { o.layers.set(1); return o; }; // nicht im Spiegelbild
 
   // Himmel, Licht
@@ -35,7 +36,7 @@ export function buildWorld(tr) {
   const strip = (cols, mat, vScale = 8, from = 0, to = N) => {
     const pos = [], uv = [], idx = [], W = cols.length;
     for (let q = from; q <= to; q++) { const i = q % N, c = Math.cos(tr.h[i]), s = Math.sin(tr.h[i]); cols.forEach(([d, y, u]) => { pos.push(tr.x[i] - c * d, tr.y[i] + y, tr.z[i] + s * d); uv.push(u, q * tr.step / vScale); }); }
-    for (let q = 0; q < to - from; q++) for (let c = 0; c < W - 1; c++) { const a = q * W + c, b = a + W; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+    for (let q = 0; q < to - from; q++) for (let c = 0; c < W - 1; c++) { if (tr.gapAt((from + q + .5) * tr.step)) continue; const a = q * W + c, b = a + W; idx.push(a, a + 1, b, a + 1, b + 1, b); }
     const geo = keep(new T.BufferGeometry()); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
     const m = new T.Mesh(geo, mat); g.add(m); return m;
   };
@@ -61,7 +62,25 @@ export function buildWorld(tr) {
   const iceM = reflective(lam('#a5e4ff', { side: D, transparent: true, opacity: .8, emissive: '#2f6f96', emissiveIntensity: .2, roughness: .25 }, 'snow', 2, 1), { strength: .9, distort: .05 });
   for (const [a, b] of tr.def.ice) front(strip([[-ROAD + .6, .03, 0], [ROAD - .6, .03, 1]], iceM, 8, Math.round(a * N), Math.round(b * N)));
 
+  // Schanzen: Rampe, Warnstreifen vor der Kante, Stirnwaende der Luecke und Hinweistafeln
+  if (tr.jumps.length) {
+    const icy = theme0 === 'ski', arrows = keep(tex(128, 128, (c, w, h) => { c.fillStyle = '#ff7a1a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 15; for (const y of [10, 74]) { c.beginPath(); c.moveTo(22, y + 38); c.lineTo(64, y); c.lineTo(106, y + 38); c.stroke(); } }, false, true));
+    const rampM = keep(new T.MeshStandardMaterial({ map: arrows, emissive: '#ffffff', emissiveMap: arrows, emissiveIntensity: .35, roughness: .5, side: D })), sideM = lam('#5b4a68', { side: D }), warnM = keep(new T.MeshStandardMaterial({ map: two('#e0315a', '#ffffff'), side: D })), faceM = icy ? lam('#4fb4e8', { side: D, emissive: '#1b5f96', emissiveIntensity: .5 }, 'snow', 4) : lam('#a89d86', { side: D }, 'rock', 4);
+    const quads = (rows, mat) => { const pos = [], uv = [], idx = []; rows.forEach(([a, b, v]) => { pos.push(...a, ...b); uv.push(0, v, 1, v); }); for (let i = 0; i < rows.length - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } const o = keep(new T.BufferGeometry()); o.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); o.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); o.setIndex(idx); o.computeVertexNormals(); g.add(new T.Mesh(o, mat)); };
+    const pt = (s, d, y) => { const p = tr.at(s, d); return [p.x, p.y + y, p.z]; };
+    const board = keep(new T.MeshStandardMaterial({ map: keep(tex(256, 128, (c, w, h) => { c.fillStyle = '#ff7a1a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 8; c.strokeRect(6, 6, w - 12, h - 12); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '900 46px system-ui,sans-serif'; c.fillText('SCHANZE', w / 2, 80); })), roughness: .5 }));
+    for (const j of tr.jumps) {
+      const top = [], l = [], r = []; for (let i = 0; i <= 6; i++) { const s = j.s - RAMP + RAMP * i / 6, y = .05 + LIFT * i / 6; top.push([pt(s, j.d - j.w, y), pt(s, j.d + j.w, y), i / 3]); l.push([pt(s, j.d - j.w, 0), pt(s, j.d - j.w, y), i]); r.push([pt(s, j.d + j.w, 0), pt(s, j.d + j.w, y), i]); }
+      quads(top, rampM); quads(l, sideM); quads(r, sideM); quads([[pt(j.s, j.d - j.w, 0), pt(j.s, j.d + j.w, 0), 0], [pt(j.s, j.d - j.w, LIFT), pt(j.s, j.d + j.w, LIFT), 1]], sideM);
+      for (const [a, b] of [[-ROAD, j.d - j.w], [j.d + j.w, ROAD]]) if (b - a > .5) quads([0, 1, 2, 3].map(i => [pt(j.s - 3 + i, a, .04), pt(j.s - 3 + i, b, .04), i / 1.5]), warnM);
+      for (const s of [j.s, j.end]) { const w = []; for (let i = 0; i <= 8; i++) { const d = -WALL - .4 + (WALL + .4) * i / 4; w.push([pt(s, d, 0), pt(s, d, icy ? -11 : -7), i]); } quads(w, faceM); }
+      for (const e of [-1, 1]) { const p = tr.at(j.s - 42, e * (WALL + 2)), o = new T.Group(), b = new T.Mesh(keep(new T.BoxGeometry(4.6, 2.3, .15)), board); b.position.y = 3.4; const q = new T.Mesh(keep(new T.CylinderGeometry(.12, .12, 5, 6)), sideM); q.position.set(0, .8, -.15); o.add(b, q); o.position.set(p.x, p.y, p.z); o.rotation.y = p.h + Math.PI; g.add(o); }
+    }
+  }
+
   // Gelaende
+  // Gletscherspalten im Skigebiet: Gelaende unter den Luecken absenken
+  const rifts = theme0 === 'ski' ? tr.jumps.map(j => ({ ...tr.at((j.s + j.end) / 2), half: (j.end - j.s) / 2 })) : [], rift = (x, z) => { let q = 0; for (const r of rifts) { const a = Math.abs((x - r.x) * Math.sin(r.h) + (z - r.z) * Math.cos(r.h)), b = Math.abs((x - r.x) * Math.cos(r.h) - (z - r.z) * Math.sin(r.h)); q = Math.max(q, (1 - smooth(r.half + 1, r.half + 6, a)) * (1 - smooth(WALL + 8, WALL + 26, b))); } return q * 10; };
   const near = (x, z) => { let q = 1e12, b = 0; for (let i = 0; i < N; i += 2) { const e = (tr.x[i] - x) ** 2 + (tr.z[i] - z) ** 2; if (e < q) { q = e; b = i; } } return [Math.sqrt(q), tr.y[b]]; };
   const noise = (x, z) => Math.sin(x * .031 + 1.3) * Math.cos(z * .027) + .5 * Math.sin(x * .071 + z * .053);
   const theme = tr.def.theme;
@@ -80,7 +99,7 @@ export function buildWorld(tr) {
     else if (theme === 'ski') far = inside(x, z) ? y + noise(x, z) * 2 : 14 + noise(x, z) * 6 + smooth(50, 220, d) * 75;
     else if (theme === 'danube') { const q = riverD(x, z); far = inside(x, z) ? y + noise(x, z) : 7 + (noise(x, z) * 5 + smooth(24, 120, d) * 52) * smooth(28, 95, q); const l = 1 - smooth(9, 19, q); return [(y - .9 + (far - y) * out) * (1 - l) - 1.6 * l, d]; }
     else far = -.5;
-    return [y - .9 + (far - y) * out, d];
+    return [y - .9 + (far - y) * out - (rifts.length ? rift(x, z) : 0), d];
   };
   const R = 330, S = 110, guv = [], hd = new Uint16Array((S + 1) * (S + 1) * 4), HF = T.DataUtils.toHalfFloat, gp = [], gc = [], gi = [], ca = new T.Color(th.ground), cb = new T.Color(th.ground2), cc = new T.Color();
   for (let j = 0; j <= S; j++) for (let i = 0; i <= S; i++) { const x = (i / S - .5) * 2 * R, z = (j / S - .5) * 2 * R, [y, d] = ground(x, z); gp.push(x, y, z); guv.push(x / 7, z / 7); const m = theme === 'beach' ? smooth(16, 26, d) * smooth(1, 2.6, y) : theme === 'snow' ? smooth(.2, 1.4, noise(x * 2.3, z * 2.1)) * .8 : theme === 'ski' ? smooth(.3, 1.4, noise(x * 1.7, z * 1.9)) * .6 : rnd() * .8; { const k = (j * (S + 1) + i) * 4; hd[k] = HF(y); hd[k + 1] = HF(smooth(WALL + 5, WALL + 9, d) * (theme === 'beach' ? smooth(.4, .8, m) : theme === 'snow' ? .55 : theme === 'ski' ? .12 : .8)); hd[k + 3] = HF(1); } cc.copy(ca).lerp(cb, m); if (theme === 'danube' && riverD(x, z) < 17) { cc.set('#d8cfae'); hd[(j * (S + 1) + i) * 4 + 1] = HF(0); } if (theme === 'village') { const f = d > 27 ? field(x, z) : 0; if (f) cc.set(['', '#d8b65a', '#e8d23c', '#5c8f38', '#8b6c4b'][f]); if (onLake(x, z) > .15) cc.set('#cdbb92'); if (f > 1 || onLake(x, z) > .1) hd[(j * (S + 1) + i) * 4 + 1] = HF(0); } gc.push(cc.r, cc.g, cc.b); }

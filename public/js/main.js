@@ -176,11 +176,13 @@ const renderNext = () => { const host = room.host === room.you; $('next').hidden
 // ---------- Karte ----------
 const map = $('map'), mc = map.getContext('2d'), base = document.createElement('canvas'); base.width = base.height = 220; let ms = 1, mx = 0, mz = 0;
 const mp = (x, z) => [110 - (x - mx) * ms, 110 - (z - mz) * ms];
-function drawMapBase() { const a = Math.min(...track.x), b = Math.max(...track.x), c = Math.min(...track.z), d = Math.max(...track.z); mx = (a + b) / 2; mz = (c + d) / 2; ms = 190 / Math.max(b - a, d - c); const g = base.getContext('2d'); g.clearRect(0, 0, 220, 220); g.lineJoin = 'round'; for (const [w, col] of [[15, 'rgba(27,26,38,.75)'], [8, '#fff']]) { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); for (let i = 0; i < track.n; i++) g.lineTo(...mp(track.x[i], track.z[i])); g.closePath(); g.stroke(); } const s = mp(track.x[0], track.z[0]); g.fillStyle = '#e0315a'; g.fillRect(s[0] - 4, s[1] - 9, 8, 18); }
+function drawMapBase() { const a = Math.min(...track.x), b = Math.max(...track.x), c = Math.min(...track.z), d = Math.max(...track.z); mx = (a + b) / 2; mz = (c + d) / 2; ms = 190 / Math.max(b - a, d - c); const g = base.getContext('2d'); g.clearRect(0, 0, 220, 220); g.lineJoin = 'round'; for (const [w, col] of [[15, 'rgba(27,26,38,.75)'], [8, '#fff']]) { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); for (let i = 0; i < track.n; i++) g.lineTo(...mp(track.x[i], track.z[i])); g.closePath(); g.stroke(); } const s = mp(track.x[0], track.z[0]); for (const j of track.jumps) { const p = track.at((j.s + j.end) / 2), q = mp(p.x, p.z); g.fillStyle = '#ff9d1c'; g.strokeStyle = '#1b1a26'; g.lineWidth = 3; g.beginPath(); g.arc(q[0], q[1], 7, 0, 7); g.fill(); g.stroke(); } g.fillStyle = '#e0315a'; g.fillRect(s[0] - 4, s[1] - 9, 8, 18); }
 
 // ---------- Hauptschleife ----------
 let seq = 0, camH = 0, last = performance.now(), slow = 0, hudT = 0; const camP = new T.Vector3(), look = new T.Vector3();
 const lerpA = (a, b, f) => a + angDiff(b, a) * f;
+// Nase hoch beim Absprung, runter beim Landen: aus der Hoehenaenderung
+const tiltOf = (s, lift, dt) => { const v = Math.max(-.6, Math.min(.5, Math.atan2((lift - (s.lift || 0)) / dt, Math.max(12, Math.abs(s.v || 0))))); s.lift = lift; return s.tilt = (s.tilt || 0) + (v - (s.tilt || 0)) * Math.min(1, dt * 10); };
 const pitchAt = (s, r, h) => Math.atan2(track.at(s + 1.5).y - track.at(s - 1.5).y, 3) * Math.cos(angDiff(r, h));
 function frame(now) {
   requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; const dt = Math.min(.1, Math.max(.001, raw)), t = now / 1000;
@@ -201,15 +203,16 @@ function updateRace(dt, t) {
   }
   // Andere Karts: 90 ms in der Vergangenheit zwischen zwei Paketen einblenden
   const rt = T0 - 90, S = race.snaps; let a = S[0], b = S[S.length - 1]; for (let i = 0; i < S.length - 1; i++) if (S[i].T <= rt && S[i + 1].T >= rt) { a = S[i]; b = S[i + 1]; break; } if (b && rt > b.T) a = S[S.length - 2] || b;
-  if (b) { const f = b.T > a.T ? Math.max(0, Math.min(2.5, (rt - a.T) / (b.T - a.T))) : 1; for (const o of others) { if (o.own) continue; const p = a.k.find(q => q[0] === o.id), q = b.k.find(q => q[0] === o.id); if (!p || !q) continue; const s = o.st, oldR = s.r; s.x = p[1] + (q[1] - p[1]) * f; s.z = p[2] + (q[2] - p[2]) * f; s.r = lerpA(p[3], q[3], Math.min(1, f)); s.v = q[4]; const g = track.project(s.x, s.z, o.hint ?? -1); o.hint = g.i; s.y = g.y; s.pitch = pitchAt(g.s, s.r, g.h); s.boost = q[5] & 1; s.spin = q[5] & 2; s.drift = q[5] & 8; s.shield = o.shield; s.steer = (s.steer || 0) * .85 + Math.max(-1, Math.min(1, -angDiff(s.r, oldR) / dt / 1.6)) * .15; } }
+  if (b) { const f = b.T > a.T ? Math.max(0, Math.min(2.5, (rt - a.T) / (b.T - a.T))) : 1; for (const o of others) { if (o.own) continue; const p = a.k.find(q => q[0] === o.id), q = b.k.find(q => q[0] === o.id); if (!p || !q) continue; const s = o.st, oldR = s.r; s.x = p[1] + (q[1] - p[1]) * f; s.z = p[2] + (q[2] - p[2]) * f; s.r = lerpA(p[3], q[3], Math.min(1, f)); s.v = q[4]; const g = track.project(s.x, s.z, o.hint ?? -1); o.hint = g.i; const lift = (p[10] || 0) + ((q[10] || 0) - (p[10] || 0)) * Math.min(1, f); s.y = g.y + lift; s.pitch = pitchAt(g.s, s.r, g.h) + tiltOf(s, lift, dt); s.boost = q[5] & 1; s.spin = q[5] & 2; s.drift = q[5] & 8; s.shield = o.shield; s.steer = (s.steer || 0) * .85 + Math.max(-1, Math.min(1, -angDiff(s.r, oldR) / dt / 1.6)) * .15; } }
   // Eigenes Kart
   if (run) {
     const i = readInput(k), n = Math.ceil(dt / .0125);
-    for (let q = 0; q < n; q++) { for (const e of stepKart(k, i, track, dt / n)) { snd.play(e); if (e === 'wall') { race.shake = .25; navigator.vibrate?.(30); } } for (const o of others) if (!o.own && bump(k, o.st.x, o.st.z)) { snd.play('bump'); race.shake = .2; } }
-    race.sendT += dt; if (race.sendT > .03) { race.sendT = Math.min(.03, race.sendT - .033); send({ t: 's', n: ++seq, x: k.x, z: k.z, h: k.m, r: k.h - k.drift * .22, v: k.v, f: (k.boost > 0 ? 1 : 0) | (k.spin > 0 ? 2 : 0) | (k.drift ? 8 : 0) | (k.off ? 16 : 0) }); }
+    for (let q = 0; q < n; q++) { for (const e of stepKart(k, i, track, dt / n)) { snd.play(e); if (e === 'wall') { race.shake = .25; navigator.vibrate?.(30); } if (e === 'land') { race.shake = .22; fx.emit(k.x, k.y + .3, k.z, world.theme.shoulder, 14, 5, 3); } if (e === 'fall') { flash('Daneben!', 1400); navigator.vibrate?.(150); fx.emit(k.x, k.y - 1, k.z, '#dff3ff', 26, 7, 7); } if (e === 'back') camH = k.h; } for (const o of others) if (!o.own && bump(k, o.st.x, o.st.z, o.st.lift || 0)) { snd.play('bump'); race.shake = .2; } }
+    race.sendT += dt; if (race.sendT > .03) { race.sendT = Math.min(.03, race.sendT - .033); send({ t: 's', n: ++seq, x: k.x, z: k.z, h: k.m, r: k.h - k.drift * .22, v: k.v, f: (k.boost > 0 ? 1 : 0) | (k.spin > 0 ? 2 : 0) | (k.drift ? 8 : 0) | (k.off ? 16 : 0) | (k.air || k.fall > 0 ? 128 : 0), y: +k.lift.toFixed(2) }); }
+    const j = track.jumps.find(j => j.s - k.s > 0 && j.s - k.s < 75); if (j && race.jump !== j && k.v > 8) flash('Schanze treffen!', 1300); race.jump = j;
   }
   const own = race.karts.get(room.you), st = own.st; race.slide = (race.slide || 0) + (k.drift * .32 - (race.slide || 0)) * Math.min(1, dt * 9);
-  Object.assign(st, { x: k.x, z: k.z, y: k.y, r: k.h - race.slide, v: k.v, steer: k.steer, boost: k.boost > 0, spin: k.spin > 0, drift: k.drift, shield: own.shield, pitch: pitchAt(k.s, k.h, track.at(k.s).h) });
+  Object.assign(st, { x: k.x, z: k.z, y: k.y + k.lift, r: k.h - race.slide, v: k.v, steer: k.steer, boost: k.boost > 0, spin: k.spin > 0, drift: k.drift, shield: own.shield, pitch: pitchAt(k.s, k.h, track.at(k.s).h) + tiltOf(st, k.lift, dt) });
   for (const o of others) {
     o.o.update(o.st, t, dt); const s = o.st, d = Math.hypot(s.x - cam.position.x, s.z - cam.position.z); o.eng?.set(s.v, d, false, false, s.boost); if (o.o.label) o.o.label.visible = d > 7 && d < 90;
     const back = [s.x - Math.sin(s.r) * 1.3, s.y + .3, s.z - Math.cos(s.r) * 1.3];
@@ -222,7 +225,7 @@ function updateRace(dt, t) {
   for (const o of race.things.values()) { const p = o.o.position, f = 1 - Math.exp(-18 * dt); p.x += (o.x - p.x) * f; p.z += (o.z - p.z) * f; if (o.type === 3) { o.hint = track.project(p.x, p.z, o.hint ?? -1).i; p.y = track.y[o.hint] + .9; o.o.rotation.set(t * 5, t * 7, 0); } }
   // Kamera
   camH = lerpA(camH, k.m + angDiff(k.h, k.m) * .5, 1 - Math.exp(-7 * dt)); const port = cam.aspect < 1, dist = port ? 8.2 : 6.6, hi = port ? 4 : 3.1, back = track.project(k.x - Math.sin(camH) * dist, k.z - Math.cos(camH) * dist, k.i);
-  race.shake = Math.max(0, (race.shake || 0) - dt); const sh = () => (Math.random() - .5) * race.shake; race.cy = race.cy === undefined ? k.y : race.cy + (Math.max(k.y, back.y - .6) - race.cy) * Math.min(1, dt * 8);
+  race.shake = Math.max(0, (race.shake || 0) - dt); const sh = () => (Math.random() - .5) * race.shake; race.cy = race.cy === undefined ? k.y : race.cy + (Math.max(k.y + Math.max(0, k.lift) * .6, back.y - .6) - race.cy) * Math.min(1, dt * 8);
   cam.position.set(k.x - Math.sin(camH) * dist + sh(), race.cy + hi + sh(), k.z - Math.cos(camH) * dist + sh()); look.set(k.x + Math.sin(camH) * 5, k.y + 1.3, k.z + Math.cos(camH) * 5); cam.lookAt(look);
   const fov = (port ? 82 : 66) + (k.boost > 0 ? 13 : 0); race.fov = (race.fov || fov) + (fov - (race.fov || fov)) * Math.min(1, dt * 5); cam.fov = race.fov;
   // Anzeige

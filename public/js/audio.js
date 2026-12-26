@@ -25,6 +25,10 @@ export const play = (k, v = 1) => {
     case 'click': tone(520, 780, .07, 'triangle', .25); break;
     case 'beep': tone(440, 440, .22, 'square', .2); break;
     case 'go': tone(880, 880, .6, 'square', .22); tone(1320, 1320, .6, 'triangle', .2); break;
+    case 'jump': tone(260, 760, .35, 'triangle', .22 * v); noise(.3, 700, 2400, .2 * v); break;
+    case 'land': tone(120, 50, .18, 'sine', .4 * v); noise(.16, 900, 250, .3 * v); break;
+    case 'fall': tone(620, 90, .9, 'triangle', .25 * v); break;
+    case 'back': tone(330, 660, .25, 'triangle', .18 * v); break;
     case 'boost': noise(.7, 500, 3200, .4 * v); tone(140, 620, .5, 'sawtooth', .16 * v); break;
     case 'pick': [0, 1, 2, 3, 4, 5, 6, 7].forEach(i => tone(600 + (i * 5 % 7) * 90, 600 + (i * 5 % 7) * 90, .09, 'triangle', .16 * v, i * .13)); break;
     case 'got': tone(784, 784, .1, 'triangle', .28); tone(1175, 1175, .22, 'triangle', .28, .09); break;

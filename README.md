@@ -19,7 +19,7 @@ Seite aktualisieren: `tools/pages.sh ORDNER` baut den Inhalt für den Branch `gh
 
 Der Computer muss an bleiben. Nach dem ersten Start wird zum Spielen kein Internet gebraucht.
 
-**Strecken:** Sonnenbucht, Frostpass, Neonhafen, Rast (Dorfrunde, angelehnt an Rast in der Gemeinde Sauldorf), Fridingen (Donautal, angelehnt an Fridingen an der Donau) und Pistengaudi (Skigebiet). Alle Strecken sind frei gestaltet.
+**Strecken:** Sonnenbucht, Frostpass, Neonhafen, Rast (Dorfrunde, angelehnt an Rast in der Gemeinde Sauldorf), Fridingen (Donautal, angelehnt an Fridingen an der Donau) und Pistengaudi (Skigebiet). Alle Strecken sind frei gestaltet. In Fridingen und Pistengaudi gibt es je zwei Schanzen: Wer sie verfehlt oder zu langsam ist, stürzt in die Lücke und verliert etwa zwei Sekunden.
 
 ## Steuerung
 Gas läuft automatisch.
