@@ -10,10 +10,14 @@ export function newKart(g) {
 // inp: {steer -1..1 (rechts = +), brake, drift}. Rueckgabe: Liste von Ereignissen fuer Ton/Effekte
 export function stepKart(k, inp, tr, dt) {
   const ev = [];
-  k.steer += clamp(inp.steer - k.steer, -8 * dt, 8 * dt);
+  // Einlenken weich, Zuruecklenken schnell
+  const ease = (Math.abs(inp.steer) > Math.abs(k.steer) && inp.steer * k.steer >= 0 ? 4.5 : 9) * dt;
+  k.steer += clamp(inp.steer - k.steer, -ease, ease);
+  k.slow = Math.max(0, (k.slow || 0) - dt);
   k.boost = Math.max(0, k.boost - dt);
   let target = (k.boost > 0 ? VBOOST : VMAX) * k.mul;
   if (k.off && k.boost <= 0) target *= .52;
+  if (k.slow > 0) target *= .7;
   target *= 1 - .07 * Math.abs(k.steer);
   if (k.spin > 0) {
     k.spin = Math.max(0, k.spin - dt); k.drift = 0; k.charge = 0; k.boost = 0;
@@ -29,9 +33,13 @@ export function stepKart(k, inp, tr, dt) {
       if (!inp.drift && lvl) { k.boost = Math.max(k.boost, lvl === 2 ? 1.5 : .75); ev.push('boost'); }
       k.drift = 0; k.charge = 0;
     }
-    let turn = 1.75 * k.steer * clamp(Math.abs(k.v) / 9, 0, 1) * Math.sign(k.v || 1);
-    if (k.drift) { turn = k.drift * (1.45 + .95 * k.steer * k.drift); k.charge += dt * (k.steer * k.drift > .3 ? 1.15 : .6); }
+    let turn = 1.45 * k.steer * clamp(Math.abs(k.v) / 9, 0, 1) * Math.sign(k.v || 1);
+    if (k.drift) { turn = k.drift * (1.25 + .8 * k.steer * k.drift); k.charge += dt * (k.steer * k.drift > .3 ? 1.15 : .6); }
     k.h -= turn * dt;
+    if (inp.assist && !k.drift && k.v > 6) { // Lenkhilfe: ohne Lenken sanft der Strecke folgen, nahe am Rand etwas nach innen
+      const q = tr.at(k.s + 6), e = angDiff(q.h + clamp(k.d / WALL, -1, 1) * .22 * (Math.abs(k.d) > 5 ? 1 : 0), k.h);
+      if (Math.abs(e) < 1.1) k.h += e * 1.6 * (1 - Math.min(1, Math.abs(k.steer) * 1.6)) * dt;
+    }
   }
   const grip = k.ice ? 2.2 : k.drift ? 5 : 11;
   k.m += angDiff(k.h, k.m) * (1 - Math.exp(-grip * dt));

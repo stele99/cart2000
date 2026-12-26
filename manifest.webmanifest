@@ -1,6 +1,6 @@
 {
   "id": "./", "name": "Kurvenkracher", "short_name": "Kurvenkracher", "lang": "de",
-  "description": "Kart-Rennen für bis zu 4 Handys", "start_url": "./", "scope": "./",
+  "description": "Kart-Rennen für bis zu 8 Handys", "start_url": "./", "scope": "./",
   "display": "fullscreen", "display_override": ["fullscreen", "standalone"], "orientation": "any",
   "background_color": "#1b1a26", "theme_color": "#1b1a26", "categories": ["games"],
   "icons": [
