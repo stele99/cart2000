@@ -19,6 +19,8 @@ Seite aktualisieren: `tools/pages.sh ORDNER` baut den Inhalt für den Branch `gh
 
 Der Computer muss an bleiben. Nach dem ersten Start wird zum Spielen kein Internet gebraucht.
 
+**Strecken:** Sonnenbucht, Frostpass, Neonhafen und Rast (frei erfundene Dorfrunde, angelehnt an Rast in der Gemeinde Sauldorf).
+
 ## Steuerung
 Gas läuft automatisch.
 - **Links wischen und halten:** lenken
