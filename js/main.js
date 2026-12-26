@@ -134,7 +134,7 @@ const ICONS = { 1: '<path d="M28 3 9 28h12l-4 19 22-27H26z" fill="#ff5a1f" strok
 ICONS[5] = [[15, 17], [35, 17], [25, 34]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="8" fill="#fff6a8" stroke="#12b9cf" stroke-width="4"/>`).join('');
 ICONS[6] = '<path d="M15 44 19 8h12l4 36z" fill="#fff8ec" stroke="#1b1a26" stroke-width="2.5"/><path d="M18 16h14l1 9H17zM16 34h18l1 9H15z" fill="#ff5a1f"/>';
 ICONS[7] = '<path d="M9 8h10v18a6 6 0 0 0 12 0V8h10v18a16 16 0 0 1-32 0z" fill="#e0315a" stroke="#fff" stroke-width="2.5"/><path d="M9 8h10v8H9zM31 8h10v8H31z" fill="#fff"/>';
-const INAMES = { 1: 'Turbo', 2: 'Schaum', 3: 'Funkball', 4: 'Blase', 5: 'Dreifach-Funkball', 6: 'Straßensperre', 7: 'Magnet' };
+const INAMES = { 1: 'Turbo', 2: 'Schaum', 3: 'Funkball', 4: 'Blase', 5: 'Mehrfach-Funkball', 6: 'Straßensperre', 7: 'Magnet' };
 function startRace(m) {
   endRace(); clearKarts(lobbyKarts); loadWorld(m.track); show('hud'); snd.stopMusic(); snd.preload(m.track);
   const g = m.grid.find(a => a[0] === room.you), k = newKart({ x: g[1], z: g[2], h: g[3], y: 0 }), pr = track.project(k.x, k.z); k.y = pr.y; k.s = pr.s; k.i = pr.i;
@@ -147,7 +147,7 @@ function startRace(m) {
 function endRace() { if (!race) return; for (const k of race.karts.values()) { scene.remove(k.o.root); k.o.dispose(); k.eng?.stop(); } for (const o of race.things.values()) scene.remove(o.o); race.engine.stop(); race = null; snd.stopMusic(); lock?.release?.().catch(() => {}); }
 const fmt = ms => { const t = Math.floor(ms / 100); return `${Math.floor(t / 600)}:${String(Math.floor(t / 10) % 60).padStart(2, '0')},${t % 10}`; };
 let msgT; const flash = (m, ms = 1500) => { $('msg').textContent = m; $('msg').style.opacity = 1; clearTimeout(msgT); msgT = setTimeout(() => { $('msg').style.opacity = 0; }, ms); };
-function setItem(i, force, n = 1) { if (!race || (race.item === i && race.ammo === n && !force)) return; race.ammo = n; if (race.item === 9 && i) snd.play('got'); race.item = i; const b = $('item'); b.classList.toggle('has', i > 0 && i < 9); b.innerHTML = i === 9 ? '…' : i ? `<svg viewBox="0 0 50 50">${ICONS[i]}</svg>${i === 5 ? `<b>${n}</b>` : ''}` : 'Item'; b.setAttribute('aria-label', INAMES[i] ? INAMES[i] + ' benutzen' : 'Kein Item'); }
+function setItem(i, force, n = 1) { if (!race || (race.item === i && race.ammo === n && !force)) return; race.ammo = n; if (race.item === 9 && i) snd.play('got'); race.item = i; const b = $('item'); b.classList.toggle('has', i > 0 && i < 9); b.innerHTML = i === 9 ? '…' : i ? `<svg viewBox="0 0 50 50">${ICONS[i]}</svg>${n > 1 ? `<b>${n}</b>` : ''}` : 'Item'; b.setAttribute('aria-label', INAMES[i] ? INAMES[i] + ' benutzen' : 'Kein Item'); }
 function onSnap(m) {
   if (!race || race.snaps.at(-1)?.T >= m.T) return; race.snaps.push(m); if (race.snaps.length > 12) race.snaps.shift();
   world.crystals.forEach((c, i) => { c.userData.off = m.c.includes(i); }); race.traps = m.o.filter(o => o[1] !== 3).map(o => ({ x: o[2], z: o[3] }));
