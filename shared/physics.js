@@ -1,15 +1,31 @@
 // Fahrphysik und Computergegner. Gemeinsam fuer Browser (eigenes Kart) und Server (Bots).
-import { ROAD, WALL, LIFT, angDiff } from './track.js';
-export const VMAX = 30, VBOOST = 41;
+import { ROAD, WALL, LIFT, LOOP, LANE, angDiff } from './track.js';
+export const VMAX = 30, VBOOST = 41, VROCKET = 64, TROCKET = 4;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function newKart(g) {
-  return { x: g.x, z: g.z, y: g.y, h: g.h, m: g.h, v: 0, i: -1, s: 0, d: 0, steer: 0, drift: 0, charge: 0, boost: 0, spin: 0, bx: 0, bz: 0, off: false, ice: false, wall: false, mul: 1, lift: 0, vy: 0, air: false, fall: 0 };
+  return { x: g.x, z: g.z, y: g.y, h: g.h, m: g.h, v: 0, i: -1, s: 0, d: 0, steer: 0, drift: 0, charge: 0, boost: 0, spin: 0, bx: 0, bz: 0, off: false, ice: false, wall: false, mul: 1, lift: 0, vy: 0, air: false, fall: 0, rocket: 0, loop: 0, ls: 0, ld: 0 };
 }
 
 // inp: {steer -1..1 (rechts = +), brake, drift}. Rueckgabe: Liste von Ereignissen fuer Ton/Effekte
 export function stepKart(k, inp, tr, dt) {
   const ev = [];
+  if (k.loop > 0) { // Looping: einmal kopfueber herum, die Querlage wandert von rechts nach links
+    k.v += (Math.max(k.v, 36) - k.v) * Math.min(1, 5 * dt); k.loop += k.v / LOOP * dt; k.spin = k.slow = 0; k.boost = Math.max(0, k.boost - dt);
+    const done = k.loop >= Math.PI * 2, p = tr.loopAt(k.ls, done ? Math.PI * 2 : k.loop, k.ld);
+    Object.assign(k, { x: p.x, z: p.z, y: p.y, i: p.i, h: p.h, m: p.h, d: done ? k.ld - 2 * LANE : k.ld, s: done ? k.ls + .5 : tr.project(p.x, p.z, p.i).s, lift: done ? 0 : p.up, steer: 0, drift: 0, charge: 0, bx: 0, bz: 0, off: false, wall: false });
+    if (done) { const q = tr.at(k.s, k.d); k.x = q.x; k.z = q.z; k.i = q.i; k.loop = 0; k.boost = Math.max(k.boost, .9); ev.push('boost'); }
+    return ev;
+  }
+  if (k.rocket > 0) { // Rakete: fliegt von selbst der Strecke nach, auch ueber Luecken
+    k.rocket -= dt; k.v += (VROCKET - k.v) * Math.min(1, 4 * dt);
+    const jump = tr.jumps.find(j => k.s > j.s - 25 && k.s < j.end + 6); if (jump) k.rocket = Math.max(k.rocket, .05);
+    const ahead = tr.loops.find(l => k.s <= l && k.s > l - 70), goal = ahead ? LANE : clamp(k.d, -4, 4); k.d += clamp(goal - k.d, -11 * dt, 11 * dt); const s0 = k.s; k.s = (k.s + k.v * dt) % tr.len; if (ahead && s0 <= ahead && k.s > ahead) { startLoop(k, ahead); k.rocket = Math.max(k.rocket, .1); k.lift = 0; ev.push('loop'); return ev; } const p = tr.at(k.s, k.d), up = k.rocket > .25 ? 1.3 : 0;
+    k.lift += (up - k.lift) * Math.min(1, 6 * dt); Object.assign(k, { x: p.x, z: p.z, y: p.y, i: p.i, m: p.h, off: false, ice: false, wall: false, air: false, fall: 0, spin: 0, slow: 0, drift: 0, charge: 0, bx: 0, bz: 0, vy: 0 });
+    k.h += angDiff(p.h, k.h) * Math.min(1, 12 * dt); k.steer = 0;
+    if (k.rocket <= 0) { k.rocket = 0; k.boost = .8; k.v = VBOOST; k.h = p.h; if (k.lift > .1) k.air = true; ev.push('boost'); }
+    return ev;
+  }
   if (k.fall > 0) { // in die Luecke gestuerzt: kurz weg, dann dahinter wieder auf die Strecke
     k.fall -= dt; k.vy -= 20 * dt; k.lift = Math.max(-7, k.lift + k.vy * dt); k.v = 0;
     if (k.fall <= 0) { const j = tr.gapAt(k.s), p = tr.at(j ? j.end + 4 : k.s, 0); Object.assign(k, { x: p.x, z: p.z, y: p.y, h: p.h, m: p.h, i: p.i, s: j ? j.end + 4 : k.s, d: 0, v: 9, fall: 0, lift: 0, vy: 0, steer: 0, bx: 0, bz: 0, off: false }); ev.push('back'); }
@@ -68,6 +84,9 @@ export function stepKart(k, inp, tr, dt) {
     }
     k.wall = true; p = tr.project(k.x, k.z, p.i);
   } else k.wall = false;
+  const lo = tr.funnel(p.s);
+  if (p.d < lo) { const q = tr.at(p.s, lo); k.x = q.x; k.z = q.z; k.v *= 1 - Math.min(.5, .5 * dt); k.h += angDiff(p.h - .3, k.h) * Math.min(1, 6 * dt); k.m += angDiff(p.h - .3, k.m) * Math.min(1, 10 * dt); p = tr.project(k.x, k.z, p.i); }
+  for (const l of tr.loops) if (from <= l && p.s > l && p.s < l + 8 && k.v > 0) { k.i = p.i; k.s = p.s; k.y = p.y; k.d = p.d; startLoop(k, l); ev.push('loop'); return ev; }
   k.i = p.i; k.s = p.s; k.d = p.d; k.y = p.y; k.off = Math.abs(p.d) > ROAD + .6; k.ice = tr.iceAt(p.s);
   // Schanzen: ueber die Kante springen; wer daneben oder zu langsam ist, stuerzt ab
   for (const j of tr.jumps) if (!k.air && k.v > 0 && from <= j.s && p.s > j.s && p.s < j.s + 8 && Math.abs(p.d - j.d) <= j.w + .3) { k.air = true; k.vy = Math.min(6.5, k.v * .2); k.lift = LIFT; ev.push('jump'); }
@@ -81,11 +100,12 @@ export function stepKart(k, inp, tr, dt) {
   }
   return ev;
 }
+const startLoop = (k, l) => { k.loop = .02; k.ls = l; k.ld = clamp(k.d, LANE - 2.7, LANE + 2.7); };
 export const driftLevel = k => k.charge > 1.9 ? 2 : k.charge > .85 ? 1 : 0;
 
 // Rempeln: schiebt nur k; der Gegner berechnet seinen Teil selbst
 export function bump(k, ox, oz, lift = 0) {
-  if (k.fall > 0 || Math.abs((k.lift || 0) - lift) > 1.1) return false;
+  if (k.fall > 0 || k.rocket > 0 || k.loop > 0 || Math.abs((k.lift || 0) - lift) > 1.1) return false;
   const dx = k.x - ox, dz = k.z - oz, q = Math.hypot(dx, dz);
   if (q > 2.5) return false;
   const nx = q > .01 ? dx / q : 1, nz = q > .01 ? dz / q : 0, push = (2.5 - q) * .5;
@@ -101,8 +121,9 @@ export function botInput(k, tr, lane = 0, traps = []) {
   const look = 7 + Math.max(0, k.v) * .42;
   for (const t of traps) { const q = tr.project(t.x, t.z); let ds = q.s - s; if (ds < 0) ds += tr.len; if (ds < 26 && Math.abs(q.d - lane) < 3) lane = q.d > 0 ? q.d - 4.5 : q.d + 4.5; }
   const jump = tr.jumps.find(j => j.s - s > -1 && j.s - s < 60); if (jump) lane = jump.d;
+  const loop = tr.loops.some(l => l - s > -1 && l - s < 62); if (loop) lane = LANE;
   const ahead = tr.at(s + look + 6);
-  const cut = jump ? 0 : clamp(-tr.k[ahead.i] * 130, -4.5, 4.5);   // Kurven innen anfahren
+  const cut = jump || loop ? 0 : clamp(-tr.k[ahead.i] * 130, -4.5, 4.5);   // Kurven innen anfahren
   const p = tr.at(s + look, clamp(lane + cut, -6.3, 6.3));
   const e = angDiff(Math.atan2(p.x - k.x, p.z - k.z), k.h);
   return { steer: clamp(-e * 3.2, -1, 1), brake: Math.abs(e) > .9 && k.v > 16, drift: false };

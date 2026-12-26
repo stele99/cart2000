@@ -25,6 +25,8 @@ export const play = (k, v = 1) => {
     case 'click': tone(520, 780, .07, 'triangle', .25); break;
     case 'beep': tone(440, 440, .22, 'square', .2); break;
     case 'go': tone(880, 880, .6, 'square', .22); tone(1320, 1320, .6, 'triangle', .2); break;
+    case 'rocket': noise(3.6, 300, 3800, .3 * v); tone(180, 1500, 1.1, 'sawtooth', .14 * v); tone(90, 260, 3.4, 'triangle', .2 * v); break;
+    case 'loop': noise(1.5, 400, 2600, .22 * v); tone(220, 880, .75, 'triangle', .16 * v); tone(880, 330, .8, 'triangle', .12 * v, .75); break;
     case 'jump': tone(260, 760, .35, 'triangle', .22 * v); noise(.3, 700, 2400, .2 * v); break;
     case 'land': tone(120, 50, .18, 'sine', .4 * v); noise(.16, 900, 250, .3 * v); break;
     case 'fall': tone(620, 90, .9, 'triangle', .25 * v); break;
@@ -66,7 +68,7 @@ for (const s of SONGS) s.lead = s.lead.map(parse);
 const hz = n => 440 * 2 ** ((n - 69) / 12);
 let timer = 0, tempo = 1;
 // Eingespielte Stuecke (Suno) mit taktgenauer Schleife in Sekunden; Strecken ohne Datei nutzen den Sequencer
-const FILES = { neon: [6, 104.96908], turbo: [6, 65.17267] }, TRACK = ['turbo', null, 'neon', null, null, null];
+const FILES = { neon: [6, 104.96908], turbo: [6, 65.17267], valley: [6, 33.56617], sunlit: [6, 105.45075] }, TRACK = ['turbo', null, 'neon', null, 'valley', 'sunlit'];
 let song = null, wanted = 0, loaded = {};
 const load = name => {
   if (loaded.name !== name) { // immer nur ein Stueck im Speicher

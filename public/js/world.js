@@ -1,6 +1,6 @@
 // Baut aus den Streckendaten eine 3D-Welt. Alles wird im Code erzeugt, keine Bilddateien.
 import * as T from '../vendor/three.js';
-import { RAMP, LIFT, ROAD, WALL } from '../shared/track.js';
+import { RAMP, LIFT, LOOP, LANE, FUNNEL, ROAD, WALL } from '../shared/track.js';
 import { pbr, tiled, glow, reflective } from './pbr.js';
 
 export const THEMES = {
@@ -76,6 +76,22 @@ export function buildWorld(tr) {
       for (const s of [j.s, j.end]) { const w = []; for (let i = 0; i <= 8; i++) { const d = -WALL - .4 + (WALL + .4) * i / 4; w.push([pt(s, d, 0), pt(s, d, icy ? -11 : -7), i]); } quads(w, faceM); }
       for (const e of [-1, 1]) { const p = tr.at(j.s - 42, e * (WALL + 2)), o = new T.Group(), b = new T.Mesh(keep(new T.BoxGeometry(4.6, 2.3, .15)), board); b.position.y = 3.4; const q = new T.Mesh(keep(new T.CylinderGeometry(.12, .12, 5, 6)), sideM); q.position.set(0, .8, -.15); o.add(b, q); o.position.set(p.x, p.y, p.z); o.rotation.y = p.h + Math.PI; g.add(o); }
     }
+  }
+
+  // Loopings: Band mit leuchtenden Raendern, Stuetzen, Leitbande und Tafeln
+  for (const l of tr.loops) {
+    const M = 72, hw = 3.95, neon = theme0 === 'neon', rows = (cols, mat, vs, from = 0, to = M, at) => { const pos = [], uv = [], idx = [], W = cols.length; for (let i = from; i <= to; i++) { cols.forEach(([d, y, u]) => { pos.push(...at(i, d, y)); uv.push(u, i / vs); }); if (i < to) for (let c = 0; c < W - 1; c++) { const a = (i - from) * W + c, b = a + W; idx.push(a, a + 1, b, a + 1, b + 1, b); } } const o = keep(new T.BufferGeometry()); o.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); o.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); o.setIndex(idx); o.computeVertexNormals(); g.add(new T.Mesh(o, mat)); };
+    const on = (i, d, y) => { const w = i / M * 6.283185, p = tr.loopAt(l, w, LANE + d), n = -Math.sin(w) * y; return [p.x + Math.sin(p.h) * n, p.y + p.up + .04 + Math.cos(w) * y, p.z + Math.cos(p.h) * n]; };
+    const deck = keep(tex(128, 128, (c, w, h) => { c.fillStyle = neon ? '#2a1c5e' : '#2b86e8'; c.fillRect(0, 0, w, h); c.strokeStyle = neon ? '#38e8ff' : '#ffffff'; c.lineWidth = 9; c.beginPath(); c.moveTo(34, 84); c.lineTo(64, 48); c.lineTo(94, 84); c.stroke(); c.fillStyle = neon ? '#ff3fa8' : '#ffd23f'; c.fillRect(0, 0, 9, h); c.fillRect(w - 9, 0, 9, h); }, false, true));
+    rows([[-hw, 0, 0], [hw, 0, 1]], keep(new T.MeshStandardMaterial({ map: deck, emissive: '#ffffff', emissiveMap: deck, emissiveIntensity: neon ? .9 : .3, roughness: .4, side: D })), 4, 0, M, on);
+    const rail = neon ? lit('#38e8ff', 2.2, { side: D }) : lam('#ff5a1f', { side: D }); for (const e of [-1, 1]) rows([[e * hw, -.35, 0], [e * hw, .5, 1], [e * (hw + .25), .5, 0], [e * (hw + .25), -.35, 1]], rail, 4, 2, M - 2, on);
+    // Leitbande
+    const F = 16, fd = i => tr.funnel(l - FUNNEL + .01 + (FUNNEL - .02) * i / F) - 1.15; rows([[0, 0, 0], [0, 1.1, 0], [-.4, 1.1, 1], [-.4, 0, 1]], wallM, 3, 0, F, (i, d, y) => { const p = tr.at(l - FUNNEL + FUNNEL * i / F, fd(i) + d); return [p.x, p.y + y, p.z]; });
+    // Stuetzen neben der Strecke mit Querbalken zum Scheitel
+    const pole = lam(neon ? '#4a3a8a' : '#f4f1e8', {}, 'metal'), beam = (a, b, r) => { const v = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), m = new T.Mesh(keep(new T.CylinderGeometry(r, r, v.length(), 8)), pole); m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), v.normalize()); g.add(m); }, pt = (s, d, y) => { const p = tr.at(s, d); return [p.x, p.y + y, p.z]; };
+    for (const e of [-1, 1]) for (const f of [-1, 1]) beam(pt(l + f * 8, e * (WALL + 1.2), -2), pt(l, e * (WALL - 1), 2 * LOOP + .9), .32); beam(pt(l, -WALL + 1, 2 * LOOP + .9), pt(l, WALL - 1, 2 * LOOP + .9), .36);
+    const lt = keep(new T.MeshStandardMaterial({ map: keep(tex(256, 128, (c, w, h) => { c.fillStyle = neon ? '#ff3fa8' : '#2b86e8'; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 8; c.strokeRect(6, 6, w - 12, h - 12); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '900 46px system-ui,sans-serif'; c.fillText('LOOPING', w / 2, 80); })), roughness: .5 }));
+    for (const e of [-1, 1]) { const p = tr.at(l - 48, e * (WALL + 2)), b = new T.Mesh(keep(new T.BoxGeometry(4.6, 2.3, .15)), lt); b.position.set(p.x, p.y + 3.4, p.z); b.rotation.y = p.h + Math.PI; g.add(b); beam([p.x, p.y - 1.5, p.z], [p.x, p.y + 2.3, p.z], .12); }
   }
 
   // Gelaende

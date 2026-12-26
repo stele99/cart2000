@@ -8,7 +8,7 @@ export const TRACKS = [
   {
     id: 0, name: 'Sonnenbucht', info: 'Leicht · Inselrunde am Meer', theme: 'beach',
     pts: [[-10,-120,2],[50,-122,2],[112,-108,3],[142,-60,5],[128,-8,7],[78,8,6],[42,40,4],[62,88,3],[40,130,2],[-14,132,2],[-44,92,3],[-60,48,5],[-108,28,6],[-138,-18,5],[-128,-74,3],[-78,-112,2]],
-    pads: [[.30,-3],[.62,3],[.90,0]], items: [.13,.40,.56,.80], ice: [],
+    pads: [[.30,-3],[.62,3],[.90,0]], items: [.13,.40,.56,.80], loops: [766], ice: [],
   },
   {
     id: 1, name: 'Frostpass', info: 'Mittel · Bergstraße mit Eisflächen', theme: 'snow',
@@ -18,7 +18,7 @@ export const TRACKS = [
   {
     id: 2, name: 'Neonhafen', info: 'Schwer · Enge Kurven bei Nacht', theme: 'neon',
     pts: [[-40,-130,1],[20,-130,1],[80,-130,1],[128,-112,1],[132,-66,2],[92,-46,4],[42,-56,6],[4,-36,7],[18,4,7],[66,10,5],[118,4,3],[150,36,2],[138,82,1],[92,92,1],[56,64,2],[14,58,4],[-8,96,5],[-46,122,4],[-92,110,2],[-104,66,1],[-68,36,1],[-50,-2,1],[-78,-36,1],[-124,-54,1],[-134,-100,1],[-98,-128,1]],
-    pads: [[.05,3],[.34,0],[.52,-3],[.86,0]], items: [.10,.31,.50,.74], ice: [],
+    pads: [[.05,3],[.34,0],[.52,-3],[.86,0]], items: [.10,.31,.50,.74], loops: [422], ice: [],
   },
   {
     id: 3, name: 'Rast', info: 'Mittel · Dorfrunde mit Feldern und Baggersee', theme: 'village',
@@ -43,6 +43,7 @@ export const TRACKS = [
 const wrap = (a, n) => ((a % n) + n) % n;
 export const angDiff = (a, b) => { let d = (a - b) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
 
+export const LOOP = 9, LANE = 4, FUNNEL = 32; // Looping: Radius, Querlage der Einfahrt (Ausfahrt gespiegelt), Laenge der Leitbande
 export const RAMP = 9, LIFT = 1.4; // Laenge und Hoehe der Schanzen
 export class Track {
   constructor(id) {
@@ -70,6 +71,7 @@ export class Track {
     this.pads = def.pads.map(([f, d]) => ({ s: f * this.len, d }));
     const snap = v => Math.round(v / this.step) * this.step;
     this.jumps = (def.jumps || []).map(([s, d, w, gap]) => ({ s: snap(s), d, w, end: snap(s + gap) }));
+    this.loops = def.loops || [];
     this.crystals = [];
     for (const f of def.items) for (const d of [-5.4, -1.8, 1.8, 5.4]) { const p = this.at(f * this.len, d); this.crystals.push({ x: p.x, z: p.z, y: p.y }); }
   }
@@ -91,9 +93,13 @@ export class Track {
     return { i: bi, s, d, h: c.h, y: c.y, cx: c.x, cz: c.z };
   }
   iceAt(s) { const f = s / this.len; return this.def.ice.some(([a, b]) => f > a && f < b); }
+  // Leitbande vor dem Looping: kleinster erlaubter Querabstand
+  funnel(s) { for (const l of this.loops) if (s > l - FUNNEL && s <= l) return Math.min(1, (s - l + FUNNEL) / (FUNNEL - 4)) * (WALL + .3) - WALL + .5; return -1e9; }
+  // Punkt im Looping: w = Winkel 0..2 Pi, d = Querlage bei der Einfahrt
+  loopAt(l, w, d) { const f = w / 6.283185; return { ...this.at(l + LOOP * Math.sin(w), d - 2 * LANE * f * f * (3 - 2 * f)), up: LOOP * (1 - Math.cos(w)) }; }
   gapAt(s) { return this.jumps.find(j => s > j.s && s < j.end); }
   rampAt(s, d) { for (const j of this.jumps) { const f = (s - j.s + RAMP) / RAMP; if (f > 0 && f <= 1 && Math.abs(d - j.d) <= j.w + .3) return f * LIFT; } return 0; }
   // Hindernisse nie auf Anlauf, Luecke oder Landung legen
-  clear(s, back = false) { const q = wrap(s, this.len); for (const j of this.jumps) if (q > j.s - 34 && q < j.end + 32) return back ? j.s - 36 : j.end + 34; return s; }
+  clear(s, back = false) { const q = wrap(s, this.len); for (const j of this.jumps) if (q > j.s - 34 && q < j.end + 32) return back ? j.s - 36 : j.end + 34; for (const l of this.loops) if (q > l - 40 && q < l + 14) return back ? l - 42 : l + 16; return s; }
   grid(slot) { const back = 7 + slot * 5; const p = this.at(-back, slot % 2 ? 3.2 : -3.2); return { ...p, total: -back }; }
 }

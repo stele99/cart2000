@@ -1,7 +1,7 @@
 // Offline-Speicher. Online gilt immer die neueste Fassung, sonst (oder bei sehr langsamem Netz) die gespeicherte.
-const CACHE = 'kurvenkracher-7';
+const CACHE = 'kurvenkracher-8';
 const FILES = ['./', 'style.css', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
-  'music/neon.mp3', 'music/turbo.mp3',
+  'music/neon.mp3', 'music/turbo.mp3', 'music/valley.mp3', 'music/sunlit.mp3',
   'js/audio.js', 'js/kart.js', 'js/main.js', 'js/mode.js', 'js/p2p.js', 'js/pbr.js', 'js/post.js', 'js/world.js',
   'shared/physics.js', 'shared/room.js', 'shared/track.js', 'vendor/peerjs.js', 'vendor/qrcode.js', 'vendor/three.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
