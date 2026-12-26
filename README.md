@@ -8,6 +8,10 @@ Das Handy des Gastgebers leitet das Rennen, die Seite muss dort offen bleiben. D
 
 Seite aktualisieren: `tools/pages.sh ORDNER` baut den Inhalt für den Branch `gh-pages`.
 
+**Als App installieren:** Android/Chrome über „Installieren“ auf der Startseite, iPhone in Safari über Teilen → „Zum Home-Bildschirm“. Allein gegen Computergegner geht es danach auch offline.
+
+**Grafik:** „Automatisch“ passt sich dem Gerät an. Auf der Startseite lassen sich Hoch, Mittel und Niedrig fest wählen. Niedrig schaltet Spiegelungen, Bloom, Lichtstrahlen und Farbkorrektur ab.
+
 ## Alternative: eigener Server im WLAN
 1. Auf einem Computer im WLAN Node.js (ab Version 18) von https://nodejs.org installieren.
 2. Projekt herunterladen (auf GitHub: Code → Download ZIP) und entpacken. Beim ersten Start wird einmalig ein kleines Paket aus dem Internet geladen. Windows: `start-windows.bat` doppelklicken. Mac/Linux: `start-mac-linux.command` starten (oder im Terminal `node server.js`).

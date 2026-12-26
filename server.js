@@ -9,7 +9,7 @@ import { configure, connect, run } from './shared/room.js';
 
 const PORT = +(process.argv[2] || process.env.PORT || 3000);
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 const lanUrls = () => Object.values(os.networkInterfaces()).flat()
   .filter(a => a && a.family === 'IPv4' && !a.internal)
   .map(a => a.address).sort((a, b) => score(a) - score(b)).map(a => `http://${a}:${PORT}`);

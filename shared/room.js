@@ -2,9 +2,9 @@
 import { Track, TRACKS } from './track.js';
 import { newKart, stepKart, bump, botInput } from './physics.js';
 
-const TICK = 1 / 30, MAXP = 4, DRIVERS = 6;
+const TICK = 1 / 30, MAXP = 4, DRIVERS = 7;
 const POINTS = [10, 7, 5, 3];
-const BOTNAMES = ['Funki', 'Moosi', 'Welli', 'Plumi', 'Zitro', 'Kirsch'];
+const BOTNAMES = ['Funki', 'Moosi', 'Welli', 'Plumi', 'Zitro', 'Kirsch', 'Zacki'];
 const tracks = TRACKS.map(t => new Track(t.id));
 
 
