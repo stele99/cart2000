@@ -1,6 +1,6 @@
 // Baut aus den Streckendaten eine 3D-Welt. Alles wird im Code erzeugt, keine Bilddateien.
 import * as T from '../vendor/three.js';
-import { ROAD, WALL } from '/shared/track.js';
+import { ROAD, WALL } from '../shared/track.js';
 
 export const THEMES = {
   beach: { sky: ['#2f8fe0', '#cdeefb'], fog: '#cdeefb', fogD: [140, 520], sun: '#fff1cf', sunI: 2.4, amb: ['#d9f1ff', '#d9b77c'], ambI: 1.5, road: '#7b7f88', line: '#ffffff', shoulder: '#eccf90', ground: '#f0d597', ground2: '#79b84f', kerb: ['#ff6b4a', '#fff7e6'], wall: ['#1fb5a8', '#fff7e6'] },

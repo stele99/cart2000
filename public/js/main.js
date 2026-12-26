@@ -1,9 +1,11 @@
 import * as T from '../vendor/three.js';
-import { Track, TRACKS, angDiff, WALL } from '/shared/track.js';
-import { newKart, stepKart, bump, botInput, driftLevel } from '/shared/physics.js';
+import { Track, TRACKS, angDiff, WALL } from '../shared/track.js';
+import { newKart, stepKart, bump, botInput, driftLevel } from '../shared/physics.js';
 import { buildWorld } from './world.js';
 import { makeKart, makeThing, Particles, DRIVERS } from './kart.js';
 import * as snd from './audio.js';
+import { SERVER } from './mode.js';
+import { P2P } from './p2p.js';
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), AUTO = Q.has('auto');
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
@@ -29,12 +31,22 @@ function loadWorld(id) {
 // ---------- Verbindung ----------
 let ws, offset = 0, bestRtt = 1e9, room = null, race = null, urls = [], retry = 0;
 let pending = null; // Tipp vor dem Verbindungsaufbau merken
-const send = m => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); else if (m.t === 'create' || m.t === 'join') { pending = m; toast('Verbinde …', true); } };
+const send = m => {
+  if (p2p) { if (p2p.open) p2p.send(m); else if (m.t === 'create' || m.t === 'join') { pending = m; toast(m.t === 'join' ? 'Suche Raum …' : 'Raum wird erstellt …', true); m.t === 'create' ? p2p.host() : p2p.join(m.code); } }
+  else if (ws?.readyState === 1) ws.send(JSON.stringify(m)); else if (m.t === 'create' || m.t === 'join') { pending = m; toast('Verbinde …', true); }
+};
 const srvNow = () => performance.now() + offset;
+const opened = () => { retry = 0; bestRtt = 1e9; send({ t: 'hello', token, ...profile(), back: backRoom }); for (let i = 0; i < 6; i++) setTimeout(ping, i * 120); toast(''); };
+const receive = text => { const m = JSON.parse(text); on[m.t]?.(m); };
+const p2p = SERVER ? null : new P2P({
+  opened, receive,
+  lostLink: () => toast('Verbindung unterbrochen, verbinde neu …', true),
+  failed: m => { pending = null; on.lost(); toast(m); }, info: m => toast(m),
+});
 function connect() {
+  if (p2p) { if (backRoom && !p2p.wasHost) p2p.join(backRoom); else { remember(null); if (autoJoin) { const code = autoJoin; autoJoin = null; send({ t: 'join', code, ...profile() }); } } return; }
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
-  ws.onopen = () => { retry = 0; bestRtt = 1e9; send({ t: 'hello', token, ...profile(), back: backRoom }); for (let i = 0; i < 6; i++) setTimeout(ping, i * 120); toast(''); };
-  ws.onmessage = e => { const m = JSON.parse(e.data); on[m.t]?.(m); };
+  ws.onopen = opened; ws.onmessage = e => receive(e.data);
   ws.onclose = () => { toast('Verbindung unterbrochen, verbinde neu …', true); setTimeout(connect, Math.min(3000, 400 + 400 * retry++)); };
 }
 const ping = () => send({ t: 'ping', a: performance.now() }); setInterval(ping, 4000);
@@ -45,8 +57,8 @@ const on = {
   hi(m) { urls = m.urls; if (pending) { send(pending); pending = autoJoin = null; } else if (!backRoom && autoJoin) send({ t: 'join', code: autoJoin, ...profile() }); autoJoin = null; },
   pong(m) { const n = performance.now(), rtt = n - m.a; if (rtt <= bestRtt + 1) { bestRtt = rtt; offset = m.T + rtt / 2 - n; } else bestRtt += .5; },
   rooms(m) { $('rooms').replaceChildren(...m.list.map(r => { const b = document.createElement('button'); b.textContent = r.open ? `Mitfahren bei ${r.host}` : `${r.host} fährt gerade`; const s = document.createElement('span'); s.textContent = `${r.n}/4`; b.append(s); b.disabled = !r.open; b.onclick = () => { tap(); send({ t: 'join', code: r.code, ...profile() }); }; return b; })); },
-  err(m) { toast(m.m); }, lost() { remember(null); endRace(); room = null; show('home'); },
-  left() { room = null; remember(null); endRace(); history.replaceState(null, '', location.pathname); show('home'); },
+  err(m) { if (!room) p2p?.close(); toast(m.m); }, lost() { p2p?.close(); remember(null); endRace(); room = null; show('home'); },
+  left() { p2p?.close(); room = null; remember(null); endRace(); history.replaceState(null, '', location.pathname); show('home'); },
   room(m) { room = m; remember(m.code); if (m.phase === 'lobby') { endRace(); show('lobby'); renderLobby(); } else if (m.phase === 'results') renderNext(); },
   race(m) { startRace(m); }, go(m) { if (race) race.startAt = m.startAt; },
   snap(m) { onSnap(m); }, ev(m) { onEvent(m); }, results(m) { showResults(m); },
@@ -70,8 +82,8 @@ function renderLobby() {
   $('tracks').replaceChildren(...TRACKS.map((t, i) => { const b = document.createElement('button'); b.innerHTML = `${minis[i]}<span>${t.name}<small>${t.info}</small></span>`; b.className = room.track === i ? 'on' : ''; b.disabled = !host; b.onclick = () => { tap(); send({ t: 'opt', track: i }); }; return b; }));
   $('laps').replaceChildren(...[1, 2, 3, 5].map(n => { const b = document.createElement('button'); b.textContent = n; b.className = room.laps === n ? 'on' : ''; b.disabled = !host; b.onclick = () => { tap(); send({ t: 'opt', laps: n }); }; return b; }));
   $('bots').checked = room.bots; $('bots').disabled = !host; $('start').hidden = !host; $('wait').textContent = host ? '' : 'Der Gastgeber startet das Rennen.';
-  const local = /^(localhost|127\.|\[::1\])/.test(location.host), base = local && urls[0] || location.origin, link = `${base}/?raum=${room.code}`;
-  if (qrFor !== link) { qrFor = link; const q = qrcode(0, 'M'); q.addData(link); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); $('url').textContent = base.replace('http://', ''); }
+  const local = SERVER && /^(localhost|127\.|\[::1\])/.test(location.host), base = local && urls[0] || (location.origin + location.pathname).replace(/\/(index\.html)?$/, ''), link = `${base}/?raum=${room.code}`;
+  if (qrFor !== link) { qrFor = link; const q = qrcode(0, 'M'); q.addData(link); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); $('url').textContent = base.replace(/^https?:\/\//, ''); $('share').onclick = () => navigator.share({ title: 'Kurvenkracher', text: `Fahr mit! Raumcode ${room.code}`, url: link }).catch(() => {}); }
   loadWorld(room.track); clearKarts(lobbyKarts);
   lobbyKarts = room.players.map((p, i) => { const k = makeKart(p.driver, p.name), g = track.grid(i); scene.add(k.root); k.st = { x: g.x, y: g.y, z: g.z, r: g.h, pitch: 0, v: 0 }; return k; });
 }
@@ -118,7 +130,7 @@ const fmt = ms => { const t = Math.floor(ms / 100); return `${Math.floor(t / 600
 let msgT; const flash = (m, ms = 1500) => { $('msg').textContent = m; $('msg').style.opacity = 1; clearTimeout(msgT); msgT = setTimeout(() => { $('msg').style.opacity = 0; }, ms); };
 function setItem(i, force) { if (!race || (race.item === i && !force)) return; if (race.item === 9 && i) snd.play('got'); race.item = i; const b = $('item'); b.classList.toggle('has', i > 0 && i < 9); b.innerHTML = i === 9 ? '…' : i ? `<svg viewBox="0 0 50 50">${ICONS[i]}</svg>` : 'Item'; b.setAttribute('aria-label', INAMES[i] ? INAMES[i] + ' benutzen' : 'Kein Item'); }
 function onSnap(m) {
-  if (!race) return; race.snaps.push(m); if (race.snaps.length > 12) race.snaps.shift();
+  if (!race || race.snaps.at(-1)?.T >= m.T) return; race.snaps.push(m); if (race.snaps.length > 12) race.snaps.shift();
   world.crystals.forEach((c, i) => { c.userData.off = m.c.includes(i); }); race.traps = m.o.filter(o => o[1] === 2).map(o => ({ x: o[2], z: o[3] }));
   for (const a of m.k) { const k = race.karts.get(a[0]); if (!k) continue; k.rank = a[7]; k.total = a[6]; k.shield = !!(a[5] & 4); if (k.own) { setItem(a[8]); race.fin = !!(a[5] & 32); const lap = Math.floor(a[6] / track.len); if (lap > race.lap && !race.fin) { race.lap = lap; snd.play('lap'); const last = lap === race.laps - 1; flash(last ? 'Letzte Runde!' : `Runde ${lap + 1}`); if (last) snd.setTempo(1.12); } } }
   const seen = new Set(); for (const [id, type, x, z] of m.o) { seen.add(id); let o = race.things.get(id); if (!o) { o = { o: makeThing(type), type, x, z }; scene.add(o.o); o.o.position.set(x, track.project(x, z).y + (type === 3 ? .9 : 0), z); race.things.set(id, o); } o.x = x; o.z = z; } for (const [id, o] of race.things) if (!seen.has(id)) { if (o.type === 3) fx.emit(o.o.position.x, o.o.position.y, o.o.position.z, '#7df3ff', 14, 5, 5); scene.remove(o.o); race.things.delete(id); }
@@ -146,7 +158,7 @@ const mp = (x, z) => [110 - (x - mx) * ms, 110 - (z - mz) * ms];
 function drawMapBase() { const a = Math.min(...track.x), b = Math.max(...track.x), c = Math.min(...track.z), d = Math.max(...track.z); mx = (a + b) / 2; mz = (c + d) / 2; ms = 190 / Math.max(b - a, d - c); const g = base.getContext('2d'); g.clearRect(0, 0, 220, 220); g.lineJoin = 'round'; for (const [w, col] of [[15, 'rgba(27,26,38,.75)'], [8, '#fff']]) { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); for (let i = 0; i < track.n; i++) g.lineTo(...mp(track.x[i], track.z[i])); g.closePath(); g.stroke(); } const s = mp(track.x[0], track.z[0]); g.fillStyle = '#e0315a'; g.fillRect(s[0] - 4, s[1] - 9, 8, 18); }
 
 // ---------- Hauptschleife ----------
-let camH = 0, last = performance.now(), slow = 0, hudT = 0; const camP = new T.Vector3(), look = new T.Vector3();
+let seq = 0, camH = 0, last = performance.now(), slow = 0, hudT = 0; const camP = new T.Vector3(), look = new T.Vector3();
 const lerpA = (a, b, f) => a + angDiff(b, a) * f;
 const pitchAt = (s, r, h) => Math.atan2(track.at(s + 1.5).y - track.at(s - 1.5).y, 3) * Math.cos(angDiff(r, h));
 function frame(now) {
@@ -172,7 +184,7 @@ function updateRace(dt, t) {
   if (run) {
     const i = readInput(k), n = Math.ceil(dt / .0125);
     for (let q = 0; q < n; q++) { for (const e of stepKart(k, i, track, dt / n)) { snd.play(e); if (e === 'wall') { race.shake = .25; navigator.vibrate?.(30); } } for (const o of others) if (!o.own && bump(k, o.st.x, o.st.z)) { snd.play('bump'); race.shake = .2; } }
-    race.sendT += dt; if (race.sendT > .03) { race.sendT = Math.min(.03, race.sendT - .033); send({ t: 's', x: k.x, z: k.z, h: k.m, r: k.h - k.drift * .22, v: k.v, f: (k.boost > 0 ? 1 : 0) | (k.spin > 0 ? 2 : 0) | (k.drift ? 8 : 0) | (k.off ? 16 : 0) }); }
+    race.sendT += dt; if (race.sendT > .03) { race.sendT = Math.min(.03, race.sendT - .033); send({ t: 's', n: ++seq, x: k.x, z: k.z, h: k.m, r: k.h - k.drift * .22, v: k.v, f: (k.boost > 0 ? 1 : 0) | (k.spin > 0 ? 2 : 0) | (k.drift ? 8 : 0) | (k.off ? 16 : 0) }); }
   }
   const own = race.karts.get(room.you), st = own.st; race.slide = (race.slide || 0) + (k.drift * .32 - (race.slide || 0)) * Math.min(1, dt * 9);
   Object.assign(st, { x: k.x, z: k.z, y: k.y, r: k.h - race.slide, v: k.v, steer: k.steer, boost: k.boost > 0, spin: k.spin > 0, drift: k.drift, shield: own.shield, pitch: pitchAt(k.s, k.h, track.at(k.s).h) });
@@ -199,4 +211,5 @@ function updateRace(dt, t) {
   }
 }
 if (Q.has('debug')) window.KK = { get race() { return race; }, get room() { return room; }, snd, send, get track() { return track; }, get ratio() { return ratio; }, renderer };
+$('share').hidden = !navigator.share; if (p2p) $('invnote').textContent = 'Code scannen oder Link teilen. Im selben WLAN läuft es am flüssigsten. Dein Handy leitet das Rennen: Seite offen lassen.';
 show('home'); loadWorld(0); connect(); requestAnimationFrame(frame);

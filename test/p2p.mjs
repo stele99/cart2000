@@ -1,0 +1,13 @@
+// Pages-Fassung: falscher Code, Beitritt, Neuladen im Rennen, voller Raum, Gastgeber geht, Alleinfahrt ohne Vermittlung
+import { createRequire } from 'node:module'; import assert from 'node:assert'; const { chromium } = createRequire('/')('playwright');
+const [url, port] = process.argv.slice(2), b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), errs = [];
+const page = async (port, n) => { const c = await b.newContext({ viewport: { width: 320, height: 160 }, hasTouch: true, isMobile: true }); await c.addInitScript(port => { window.KK_PEER = { host: location.hostname, port, path: '/', secure: false, config: { iceServers: [] } }; }, +port); const p = await c.newPage(); p.setDefaultTimeout(25000); p.on('pageerror', e => errs.push(n + e.message)); return p; };
+const lob = '#lobby:not([hidden])', A = await page(port, 'A'), B = await page(port, 'B');
+await B.goto(url + '?auto&debug&raum=QQQQ'); await B.waitForFunction(() => /gibt es nicht/.test(document.querySelector('#toast').textContent)); console.log('OK falscher Code gemeldet');
+await A.goto(url + '?auto&debug'); await A.waitForFunction(() => window.KK); await A.tap('#create'); await A.waitForSelector(lob); const code = await A.textContent('#lcode'); console.log('Adresse', await A.textContent('#url'));
+await B.fill('#code', code); await B.tap('#joinform button'); await B.waitForSelector(lob); await A.waitForFunction(() => KK.room.players.length === 2); console.log('OK Beitritt per Code');
+await A.tap('#start'); await B.waitForFunction(() => KK.race?.count === 0 && KK.race.me.v > 15); await B.reload(); await B.waitForFunction(() => window.KK?.race?.count === 0 && KK.race.snaps.length > 3 && KK.race.me.v > 5);
+await A.waitForTimeout(1500); const [x, y] = await Promise.all([A, B].map(p => p.evaluate(() => KK.race.snaps.at(-1).k.map(a => a[6])))); assert.ok(x.every((v, i) => Math.abs(v - y[i]) < 25)); const pos = await B.evaluate(() => { const i = KK.race.snaps.at(-1).k.find(a => a[0] === KK.room.you); return Math.hypot(i[1] - KK.race.me.x, i[2] - KK.race.me.z); }); assert.ok(pos < 25, 'Position kommt an ' + pos); console.log('OK Neuladen im Rennen, wieder dabei');
+await A.evaluate(() => KK.send({ t: 'leave' })); await B.waitForSelector('#home:not([hidden])', { timeout: 40000 }); console.log('OK Gastgeber weg:', await B.textContent('#toast'));
+const C = await page(1, 'C'); await C.goto(url + '?auto&debug'); await C.waitForFunction(() => window.KK); await C.tap('#create'); await C.waitForSelector(lob); await C.tap('#start'); await C.waitForFunction(() => KK.race?.me.v > 10); console.log('OK Alleinfahrt ohne Vermittlungsdienst');
+assert.deepEqual(errs, []); await b.close(); process.exit(0);

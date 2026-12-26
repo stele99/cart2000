@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module'; const { chromium } = createRequire('/')('playwright');
 const [url, tr] = process.argv.slice(2), b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const errs = [], pages = [];
-for (let i = 0; i < 4; i++) { const c = await b.newContext({ viewport: i === 3 ? { width: 200, height: 360 } : { width: 360, height: 180 }, hasTouch: true, isMobile: true }); const p = await c.newPage(); p.on('pageerror', e => errs.push(i + ': ' + e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(i + ': ' + m.text()); }); pages.push(p); }
+for (let i = 0; i < 4; i++) { const c = await b.newContext({ viewport: i === 3 ? { width: 200, height: 360 } : { width: 360, height: 180 }, hasTouch: true, isMobile: true }); if (process.env.PEER_PORT) await c.addInitScript(port => { window.KK_PEER = { host: location.hostname, port, path: '/', secure: false, config: { iceServers: [] } }; }, +process.env.PEER_PORT); const p = await c.newPage(); p.on('pageerror', e => errs.push(i + ': ' + e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(i + ': ' + m.text()); }); pages.push(p); }
 const [A] = pages; await A.goto(url + '/?auto&debug'); await A.waitForFunction(() => window.KK); await A.fill('#name', 'Anna'); await A.tap('#create'); await A.waitForSelector('#lobby:not([hidden])');
 const code = await A.textContent('#lcode');
 for (let i = 1; i < 4; i++) { const p = pages[i]; await p.goto(`${url}/?auto&debug&raum=${code}`); await p.waitForSelector('#lobby:not([hidden])'); }
