@@ -66,6 +66,11 @@ export function makeKart(di, name) {
   for (const [x, z] of [[-.95, 1.05], [.95, 1.05], [-.98, -.95], [.98, -.95]]) { const p = new T.Group(), r = new T.Group(); p.position.set(x, .42, z); r.add(new T.Mesh(tyre, K), new T.Mesh(hub, W)); p.add(r); tilt.add(p); wheels.push({ p, r, front: z > 0 }); }
   const shadow = new T.Mesh(geo('sh', () => new T.CircleGeometry(1, 20)), M.sh ||= new T.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .32, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.scale.set(1.35, 1.9, 1); shadow.position.y = .06; tilt.add(shadow);
   const flames = [-1, 1].map(s => { const f = part(body, geo('fl', () => new T.ConeGeometry(.2, 1.1, 8)), mat('#ffb52e', true), s * .38, .74, -2.1, -Math.PI / 2); f.visible = false; return f; });
+  // Silvesterrakete auf dem Dach, nur waehrend des Raketenflugs sichtbar
+  const rocket = new T.Group(); rocket.position.set(0, 1.95, -.95); rocket.visible = false; body.add(rocket);
+  const tube = (n, r1, r2, h, z, c, lit) => part(rocket, geo(n, () => new T.CylinderGeometry(r1, r2, h, 14)), mat(c, lit), 0, 0, z, Math.PI / 2);
+  tube('rkA', .42, .42, 1.5, 0, '#8a4fe8'); tube('rkB', .44, .44, .3, .35, '#3ff0c8', true); tube('rkC', .44, .44, .3, -.35, '#3ff0c8', true); tube('rkN', .02, .52, .9, 1.2, '#ffd23f'); tube('rkS', .05, .05, 2.4, -1.3, '#c89a5b');
+  const jet = part(rocket, geo('rkF', () => new T.ConeGeometry(.36, 2, 10)), mat('#ffb52e', true), 0, 0, -1.7, -Math.PI / 2);
   const bubble = new T.Mesh(geo('bu', () => new T.SphereGeometry(2, 20, 14)), M.bu ||= new T.MeshStandardMaterial({ roughness: .05, color: '#8ff0ff', emissive: '#2aa7d8', transparent: true, opacity: .3, depthWrite: false })); bubble.position.y = .9; bubble.visible = false; root.add(bubble);
   let label = null;
   if (name) { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.font = '800 34px system-ui,sans-serif'; const w = Math.min(250, x.measureText(name).width + 34); x.fillStyle = d.color; x.beginPath(); x.roundRect(128 - w / 2, 6, w, 50, 25); x.fill(); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 5; x.strokeStyle = 'rgba(0,0,0,.45)'; x.strokeText(name, 128, 32, 220); x.fillText(name, 128, 32, 220); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; label = new T.Sprite(new T.SpriteMaterial({ map: t, depthTest: true })); label.scale.set(4, 1, 1); label.position.y = 3.5; root.add(label); }
@@ -81,6 +86,7 @@ export function makeKart(di, name) {
       body.position.y = Math.abs(s.v) > 1 ? Math.sin(t * 38) * .018 : Math.sin(t * 22) * .012;
       roll += s.v * dt / .42; for (const w of wheels) { w.r.rotation.x = roll; if (w.front) w.p.rotation.y = -(s.steer || 0) * .4; }
       for (const f of flames) { f.visible = !!s.boost; f.scale.setScalar(.8 + Math.random() * .7); }
+      rocket.visible = !!s.rocket; if (s.rocket) { jet.scale.setScalar(.8 + Math.random() * .5); rocket.rotation.z = t * 9; }
       bubble.visible = !!s.shield; bubble.scale.setScalar(1 + Math.sin(t * 6) * .03);
     },
     dispose() { if (label) { label.material.map.dispose(); label.material.dispose(); } },
