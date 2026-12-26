@@ -100,7 +100,7 @@ class Room {
     const t = now(); if (!p.item || t < p.rollUntil || this.phase !== 'race' || p.fin) return;
     const it = p.item; if (t < p.nextItem) return;
     if (it === 7 && !this.ahead(p, 120)) return; // niemand in Reichweite: behalten
-    if (it === 5 && --p.ammo > 0) { p.nextItem = t + 300; return this.shoot(p, t); }
+    if ((it === 5 || it === 3) && --p.ammo > 0) { p.nextItem = t + 300; return this.shoot(p, t); }
     p.item = 0; p.nextItem = t + 700;
     if (it === 1) { if (!p.client) p.k.boost = 1.8; this.cast({ t: 'ev', k: 'turbo', p: p.id }); }
     if (it === 2) { const s = p.k.s - 4, c = this.tr.at(s, p.k.d); this.things.push({ id: this.nextThing++, type: 2, x: c.x, z: c.z, by: p.id, armed: t + 500, dies: t + 45000 }); this.cast({ t: 'ev', k: 'drop', p: p.id }); }
@@ -112,6 +112,11 @@ class Room {
     }
     if (it === 7) { const q = this.ahead(p, 120); if (t < q.shieldUntil) { q.shieldUntil = 0; this.cast({ t: 'ev', k: 'block', p: q.id }); } else { q.slowUntil = t + 3000; if (!q.client) q.k.slow = 3; this.cast({ t: 'ev', k: 'mag', p: q.id, by: p.id }); } }
     if (it === 4) { p.shieldUntil = t + 8000; this.cast({ t: 'ev', k: 'shield', p: p.id }); }
+  }
+  // Munition: der Letzte bekommt mehr Schuesse, der Vorletzte (ab 4 Fahrern) etwas mehr
+  ammoFor(item, rank) {
+    const n = this.players.length, last = n > 1 && rank === n - 1, low = n > 3 && rank === n - 2;
+    return item === 5 ? (last ? 5 : low ? 4 : 3) : item === 3 ? (last ? 2 : 1) : 1;
   }
   rollItem(rank) { // hinten: mehr Turbo/Funkball, vorn: eher Schaum/Blase
     const f = rank / Math.max(1, this.players.length - 1), w = rank === 0 ? [1, 4, 0, 4, 0, 0, 0] : f < .5 ? [3, 1, 5, 2, 2, 1, 2] : [5, 1, 3, 1, 4, 3, 3];
@@ -132,13 +137,13 @@ class Room {
           p.k.mul = p.skill + (gap > 25 ? -.05 : gap < -40 ? .06 : 0);
           for (let i = 0; i < 2; i++) { stepKart(p.k, botInput(p.k, this.tr, p.lane, traps), this.tr, TICK / 2); for (const q of this.players) if (q !== p) bump(p.k, q.k.x, q.k.z); }
           p.vis = p.k.h; p.fl = (p.k.boost > 0 ? 1 : 0) | (p.k.spin > 0 ? 2 : 0) | (p.k.off ? 16 : 0);
-          if (p.item && t > p.rollUntil) { p.useAt ||= t + 700 + Math.random() * 2500; if (t > p.useAt && (this.wants(p) || t > p.useAt + 12000)) { p.useAt = p.item === 5 && p.ammo > 1 ? t + 700 : 0; this.use(p); } }
+          if (p.item && t > p.rollUntil) { p.useAt ||= t + 700 + Math.random() * 2500; if (t > p.useAt && (this.wants(p) || t > p.useAt + 12000)) { p.useAt = p.ammo > 1 ? t + 700 : 0; this.use(p); } }
         }
         this.advance(p);
         // Kristalle einsammeln
         if (!p.item && !p.fin && t > p.nextItem) for (let i = 0; i < this.crystals.length; i++) {
           const c = this.tr.crystals[i];
-          if (this.crystals[i] < t && (c.x - p.k.x) ** 2 + (c.z - p.k.z) ** 2 < 5.8) { this.crystals[i] = t + 4000; p.item = this.rollItem(rank.indexOf(p)); p.ammo = 3; p.rollUntil = t + 1100; this.cast({ t: 'ev', k: 'pick', p: p.id, c: i }); break; }
+          if (this.crystals[i] < t && (c.x - p.k.x) ** 2 + (c.z - p.k.z) ** 2 < 5.8) { this.crystals[i] = t + 4000; p.item = this.rollItem(rank.indexOf(p)); p.ammo = this.ammoFor(p.item, rank.indexOf(p)); p.rollUntil = t + 1100; this.cast({ t: 'ev', k: 'pick', p: p.id, c: i }); break; }
         }
       }
       for (const o of this.things) {

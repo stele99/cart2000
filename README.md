@@ -19,13 +19,13 @@ Seite aktualisieren: `tools/pages.sh ORDNER` baut den Inhalt für den Branch `gh
 
 Der Computer muss an bleiben. Nach dem ersten Start wird zum Spielen kein Internet gebraucht.
 
-**Strecken:** Sonnenbucht, Frostpass, Neonhafen und Rast (frei erfundene Dorfrunde, angelehnt an Rast in der Gemeinde Sauldorf).
+**Strecken:** Sonnenbucht, Frostpass, Neonhafen, Rast (Dorfrunde, angelehnt an Rast in der Gemeinde Sauldorf), Fridingen (Donautal, angelehnt an Fridingen an der Donau) und Pistengaudi (Skigebiet). Alle Strecken sind frei gestaltet.
 
 ## Steuerung
 Gas läuft automatisch.
 - **Links wischen und halten:** lenken
 - **Drift:** beim Lenken halten. Blaue, später orange Funken, dann loslassen = Turbo
-- **Item:** einsetzen. Turbo, Schaum (hinter dir), Funkball (nach vorn), Dreifach-Funkball, Straßensperre (vor dem Führenden), Magnet (bremst den Vordermann), Blase (Schutz)
+- **Item:** einsetzen. Turbo, Schaum (hinter dir), Funkball (nach vorn), Mehrfach-Funkball (3 Schüsse, für den Letzten 5), Straßensperre (vor dem Führenden), Magnet (bremst den Vordermann), Blase (Schutz)
 - **Tastatur:** Pfeile oder A/D, Leertaste = Drift, Enter = Item, Pfeil runter = Bremse
 
 ## Wenn das Handy keine Verbindung bekommt
