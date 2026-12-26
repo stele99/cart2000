@@ -53,13 +53,14 @@ const SONGS = [
   { bpm: 126, root: 48, ch: [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]], lead: ['7..9..12.9.7..4.', '9..12..9..7.4...', '5.9..12.14..12.9.', '11..7..14.11..7..'], wave: 'triangle', swing: .16 },
   { bpm: 138, root: 45, ch: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]], lead: ['12...15.14.12.7..', '8..12...15.12....', '10..7.10.15..14.', '14..10..17.14.10.'], wave: 'square', swing: 0 },
   { bpm: 148, root: 41, ch: [[0, 3, 7], [0, 3, 7], [5, 8, 12], [3, 7, 10]], lead: ['12.12..10.7..3.5.', '7...3.5.7..10....', '12.8..5.8.12..15.', '14..10.7..10.3...'], wave: 'sawtooth', swing: 0 },
+  { bpm: 132, root: 43, ch: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7]], lead: ['12..7.4.7.12..14.', '9...12.9.5...7..', '11.14..11.7..9.11.', '12..16.14.12.....'], wave: 'triangle', swing: .22 },
 ];
 const parse = s => { const out = []; for (const m of s.matchAll(/\d+|\./g)) out.push(m[0] === '.' ? null : +m[0]); while (out.length < 16) out.push(null); return out.slice(0, 16); };
 for (const s of SONGS) s.lead = s.lead.map(parse);
 const hz = n => 440 * 2 ** ((n - 69) / 12);
 let timer = 0, tempo = 1;
 // Eingespielte Stuecke (Suno) mit taktgenauer Schleife in Sekunden; Strecken ohne Datei nutzen den Sequencer
-const FILES = { neon: [6, 104.96908], turbo: [6, 65.17267] }, TRACK = ['turbo', null, 'neon'];
+const FILES = { neon: [6, 104.96908], turbo: [6, 65.17267] }, TRACK = ['turbo', null, 'neon', null];
 let song = null, wanted = 0, loaded = {};
 const load = name => {
   if (loaded.name !== name) { // immer nur ein Stueck im Speicher
