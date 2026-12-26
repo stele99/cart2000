@@ -129,7 +129,7 @@ function readInput(k) {
 const ICONS = { 1: '<path d="M28 3 9 28h12l-4 19 22-27H26z" fill="#ff5a1f" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>', 2: '<g fill="#ffd9f3" stroke="#c2478f" stroke-width="2.5"><circle cx="15" cy="32" r="10"/><circle cx="35" cy="33" r="9"/><circle cx="25" cy="21" r="12"/></g>', 3: '<circle cx="25" cy="25" r="11" fill="#fff6a8" stroke="#1b1a26" stroke-width="2.5"/><ellipse cx="25" cy="25" rx="21" ry="8" fill="none" stroke="#12b9cf" stroke-width="4" transform="rotate(-25 25 25)"/>', 4: '<circle cx="25" cy="25" r="19" fill="#8ff0ff" fill-opacity=".7" stroke="#fff" stroke-width="3"/><path d="M14 21q3-9 12-9" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>' };
 const INAMES = { 1: 'Turbo', 2: 'Schaum', 3: 'Funkball', 4: 'Blase' };
 function startRace(m) {
-  endRace(); clearKarts(lobbyKarts); loadWorld(m.track); show('hud'); snd.stopMusic();
+  endRace(); clearKarts(lobbyKarts); loadWorld(m.track); show('hud'); snd.stopMusic(); snd.preload(m.track);
   const g = m.grid.find(a => a[0] === room.you), k = newKart({ x: g[1], z: g[2], h: g[3], y: 0 }), pr = track.project(k.x, k.z); k.y = pr.y; k.s = pr.s; k.i = pr.i;
   race = { ...m, startAt: m.startAt || Infinity, me: k, karts: new Map(), snaps: [], things: new Map(), traps: [], item: 0, fin: 0, lap: 0, count: 9, sendT: 0, engine: new snd.Engine(true) };
   for (const p of room.players) { const own = p.id === room.you, o = makeKart(p.driver, own ? '' : p.name); scene.add(o.root); race.karts.set(p.id, { ...p, o, own, eng: own ? null : new snd.Engine(false), st: { x: 0, y: -50, z: 0, r: 0, v: 0, pitch: 0 } }); }
@@ -177,6 +177,7 @@ function frame(now) {
   requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; const dt = Math.min(.1, Math.max(.001, raw)), t = now / 1000;
   // Bei schwachen Handys Aufloesung senken
   slow = slow * .97 + (raw < .25 ? raw : .016) * .03; if (quality === 'auto' && slow > .024 && t > 4 && !document.hidden) { slow = .012; slower(); }
+  if (screen === 'home' || screen === 'lobby') snd.menuMusic();
   if (race) updateRace(dt, t); else if (world) { const a = t * .12, g = track.at(-12); camP.set(g.x + Math.sin(a) * 15, g.y + 5.5, g.z + Math.cos(a) * 15); cam.position.copy(camP); cam.fov = 60; cam.lookAt(g.x, g.y + 1, g.z); for (const k of lobbyKarts) k.update(k.st, t, dt); }
   cam.updateProjectionMatrix(); fx.update(dt); world?.update(t, dt, cam.position); if (world && !window.KK_NODRAW) { const c = race ? race.me.y : track.at(-12).y; pipe.render(scene, cam, world, world.plane(c), t); }
 }

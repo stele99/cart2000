@@ -1,0 +1,7 @@
+// Musik: Menue, Strecke 3, Strecke 2 (Sequencer). node test/music.mjs <url>
+import { createRequire } from 'node:module'; import assert from 'node:assert'; const { chromium } = createRequire('/')('playwright');
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), c = await b.newContext({ viewport: { width: 360, height: 180 }, hasTouch: true, isMobile: true }); await c.addInitScript(() => { window.KK_NODRAW = true; }); const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
+const is = async (n, ms = 20000) => { await p.waitForFunction(n => KK.snd.playing() === n, n, { timeout: ms }); await p.waitForTimeout(400); let l = 0; for (let i = 0; i < 6; i++) { l = Math.max(l, await p.evaluate(() => KK.snd.level())); await p.waitForTimeout(80); } assert.ok(l > .005, n + ' stumm'); console.log('OK', n, 'Pegel', l.toFixed(3)); };
+await p.goto(process.argv[2] + '/?auto&debug&q=0'); await p.waitForFunction(() => window.KK); await p.tap('#create'); await is('turbo');
+for (const [t, n] of [[2, 'neon'], [1, 'sequencer'], [0, 'turbo']]) { await p.waitForSelector('#lobby:not([hidden])'); await p.locator('#tracks button').nth(t).tap(); await p.waitForFunction(t => KK.room.track === t, t); await p.tap('#start'); await p.waitForFunction(() => KK.race?.count === 0, null, { timeout: 30000 }); await is(n); await p.evaluate(() => KK.send({ t: 'leave' })); await p.waitForSelector('#home:not([hidden])'); if (t) await p.tap('#create'); }
+assert.deepEqual(errs, []); await b.close();

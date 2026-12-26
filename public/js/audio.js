@@ -58,9 +58,30 @@ const parse = s => { const out = []; for (const m of s.matchAll(/\d+|\./g)) out.
 for (const s of SONGS) s.lead = s.lead.map(parse);
 const hz = n => 440 * 2 ** ((n - 69) / 12);
 let timer = 0, tempo = 1;
-export const setTempo = v => { tempo = v; };
-export function startMusic(id) {
-  stopMusic(); if (!ac) return; const s = SONGS[id]; tempo = 1; let step = 0, at = ac.currentTime + .1;
+// Eingespielte Stuecke (Suno) mit taktgenauer Schleife in Sekunden; Strecken ohne Datei nutzen den Sequencer
+const FILES = { neon: [6, 104.96908], turbo: [6, 65.17267] }, TRACK = ['turbo', null, 'neon'];
+let song = null, wanted = 0, loaded = {};
+const load = name => {
+  if (loaded.name !== name) { // immer nur ein Stueck im Speicher
+    const me = loaded = { name }; me.buf = fetch(new URL(`../music/${name}.mp3`, import.meta.url)).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => new Promise((ok, no) => ac.decodeAudioData(b, ok, no)));
+    me.buf.catch(() => { if (loaded === me) loaded = {}; });
+  }
+  return loaded.buf;
+};
+export const preload = id => { if (ac && TRACK[id]) load(TRACK[id]).catch(() => {}); };
+function playFile(name, vol, fallback) {
+  const turn = wanted; load(name).then(buf => {
+    if (turn !== wanted) return; const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buf; src.loop = true; [src.loopStart, src.loopEnd] = FILES[name];
+    src.playbackRate.value = tempo; g.gain.setValueAtTime(0, ac.currentTime); g.gain.linearRampToValueAtTime(vol, ac.currentTime + .15); src.connect(g).connect(music); src.start(0, FILES[name][0]); song = { src, g, name };
+  }).catch(() => { if (turn === wanted) fallback?.(); });
+}
+export const playing = () => song?.name || (timer ? 'sequencer' : menuOn ? 'laedt' : null);
+let menuOn = false;
+export function menuMusic() { if (!ac || menuOn) return; stopMusic(); tempo = 1; menuOn = true; playFile('turbo', .9, () => { menuOn = false; }); }
+export const setTempo = v => { tempo = v; song?.src.playbackRate.setTargetAtTime(1 + (v - 1) * .5, ac.currentTime, .3); };
+export function startMusic(id) { stopMusic(); if (!ac) return; tempo = 1; TRACK[id] ? playFile(TRACK[id], 1.5, () => sequencer(id)) : sequencer(id); }
+function sequencer(id) {
+  const s = SONGS[id]; let step = 0, at = ac.currentTime + .1;
   const run = () => {
     if (ac.state !== 'running') return; if (at < ac.currentTime - .2) at = ac.currentTime + .05;
     while (at < ac.currentTime + .25) {
@@ -74,4 +95,4 @@ export function startMusic(id) {
   };
   timer = setInterval(run, 60); run();
 }
-export function stopMusic() { clearInterval(timer); timer = 0; }
+export function stopMusic() { wanted++; menuOn = false; clearInterval(timer); timer = 0; if (song) { const { src, g } = song, t = ac.currentTime; song = null; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .08); src.stop(t + .5); } }
