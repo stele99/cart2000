@@ -16,7 +16,7 @@
     <button id="create" class="big">Neues Rennen</button>
     <div id="rooms"></div>
     <form id="joinform"><input id="code" maxlength="4" placeholder="Raumcode" aria-label="Raumcode" autocomplete="off" autocapitalize="characters"><button>Beitreten</button></form>
-    <div class="row"><button id="gfx" class="ghost"></button><button id="install" class="ghost" hidden>Installieren</button></div>
+    <div class="row"><button id="gfx" class="ghost"></button><button id="steerset" class="ghost"></button><button id="install" class="ghost" hidden>Installieren</button></div>
   </div>
 </section>
 
@@ -30,6 +30,7 @@
     <div class="col">
       <p class="lab">Strecke</p><div id="tracks"></div>
       <div class="row"><span class="lab">Runden</span><div id="laps" class="seg"></div></div>
+      <div class="row"><span class="lab">Fahrer im Rennen</span><div id="size" class="seg"></div></div>
       <label class="row" for="bots"><span class="lab">Freie Plätze mit Computergegnern füllen</span><input type="checkbox" id="bots"></label>
       <button id="start" class="big">Rennen starten</button><p id="wait" class="note"></p>
     </div>

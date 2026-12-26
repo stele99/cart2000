@@ -1,6 +1,6 @@
 # Kurvenkracher
 
-Kart-Rennen für bis zu 4 Handys im selben WLAN, direkt im Browser. Eigenes Spiel mit eigenen Figuren, Strecken und eigener Musik.
+Kart-Rennen für bis zu 8 Handys (Feld: 4, 6 oder 8 Fahrer, freie Plätze füllt der Computer) im selben WLAN, direkt im Browser. Eigenes Spiel mit eigenen Figuren, Strecken und eigener Musik.
 
 ## Direkt am Handy spielen
 https://stele99.github.io/cart2000/ öffnen, „Neues Rennen“ antippen, QR-Code zeigen oder Link teilen.
@@ -23,7 +23,7 @@ Der Computer muss an bleiben. Nach dem ersten Start wird zum Spielen kein Intern
 Gas läuft automatisch.
 - **Links wischen und halten:** lenken
 - **Drift:** beim Lenken halten. Blaue, später orange Funken, dann loslassen = Turbo
-- **Item:** einsetzen. Turbo, Schaum (hinter dir), Funkball (nach vorn), Blase (Schutz)
+- **Item:** einsetzen. Turbo, Schaum (hinter dir), Funkball (nach vorn), Dreifach-Funkball, Straßensperre (vor dem Führenden), Magnet (bremst den Vordermann), Blase (Schutz)
 - **Tastatur:** Pfeile oder A/D, Leertaste = Drift, Enter = Item, Pfeil runter = Bremse
 
 ## Wenn das Handy keine Verbindung bekommt

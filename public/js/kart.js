@@ -3,7 +3,7 @@ import * as T from '../vendor/three.js';
 import { maps, glow } from './pbr.js';
 export const DRIVERS = [
   { name: 'Funki', color: '#ff7a1a', trim: '#ffe0b8' }, { name: 'Moosi', color: '#3fae4a', trim: '#dcf5b8' }, { name: 'Welli', color: '#2b86e8', trim: '#c9ecff' },
-  { name: 'Plumi', color: '#9a4fe0', trim: '#efd4ff' }, { name: 'Zitro', color: '#f5c518', trim: '#fff6c4' }, { name: 'Kirsch', color: '#e0315a', trim: '#ffd0da' }, { name: 'Zacki', color: '#12a594', trim: '#cbb6ff' },
+  { name: 'Plumi', color: '#9a4fe0', trim: '#efd4ff' }, { name: 'Zitro', color: '#f5c518', trim: '#fff6c4' }, { name: 'Kirsch', color: '#e0315a', trim: '#ffd0da' }, { name: 'Zacki', color: '#12a594', trim: '#cbb6ff' }, { name: 'Bolle', color: '#54687f', trim: '#ffcf9e' },
 ];
 const G = {}; const geo = (k, f) => G[k] ||= f();
 const M = {}; const mat = (c, basic) => M[c + basic] ||= basic ? glow(c, 2.2) : new T.MeshStandardMaterial(c === '#b9c0cc' ? { color: c, metalness: 1, roughness: .28 } : c === '#23232e' ? { color: c, roughness: .8, ...maps('asphalt'), map: null } : { color: c, roughness: 1, metalness: .15, ...maps('paint'), map: null });
@@ -58,6 +58,7 @@ export function makeKart(di, name) {
   if (di === 2) part(head, box(.08, .42, .6), W, 0, .5, -.12, -.35);
   if (di === 3) for (const s of [-1, 1]) part(head, cone, W, s * .33, .45, 0, 0, 0, -s * .5);
   if (di === 4) for (const z of [-.25, 0, .25]) part(head, cone, W, 0, .55 - Math.abs(z) * .3, z, z * 1.4);
+  if (di === 7) { part(head, geo('hatB', () => new T.CylinderGeometry(.05, .05, .25, 6)), K, 0, .55, 0); for (const s of [-1, 1]) part(head, box(.5, .04, .16), W, s * .27, .68, 0, s * .3); }
   if (di === 5) for (const s of [-1, 1]) part(head, geo('bun', () => new T.SphereGeometry(.22, 10, 8)), C, s * .36, .4, -.05);
   bake(dr, `dr${di}_`); bake(head, `he${di}_`); bake(body, `bo${di}_`);
   // Raeder
@@ -89,7 +90,10 @@ export function makeKart(di, name) {
 export function makeThing(type) {
   const g = new T.Group();
   if (type === 2) { const b = geo('foam', () => new T.IcosahedronGeometry(.6, 1)), m = M.foam ||= new T.MeshStandardMaterial({ roughness: .25, color: '#ffd9f3', emissive: '#d06ab0', emissiveIntensity: .3 }); for (const [x, y, z, s] of [[0, .4, 0, 1.2], [.75, .25, .2, .8], [-.7, .25, .35, .85], [.1, .25, -.75, .8], [.1, .95, .1, .6]]) { const o = new T.Mesh(b, m); o.position.set(x, y, z); o.scale.setScalar(s); g.add(o); } }
-  else { g.add(new T.Mesh(geo('sb', () => new T.IcosahedronGeometry(.55, 1)), mat('#fff6a8', true)), new T.Mesh(geo('sr', () => new T.TorusGeometry(.95, .09, 6, 18)), mat('#3ff0ff', true))); }
+  else if (type === 6) { // Sperre: gestreifte Tonne mit Blinklicht
+    const m = M.barr ||= (() => { const c = document.createElement('canvas'); c.width = 8; c.height = 64; const x = c.getContext('2d'); for (let i = 0; i < 4; i++) { x.fillStyle = i % 2 ? '#fff8ec' : '#ff5a1f'; x.fillRect(0, i * 16, 8, 16); } const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return new T.MeshStandardMaterial({ map: t, roughness: .5 }); })();
+    const a = new T.Mesh(geo('bar', () => new T.CylinderGeometry(.75, 1.05, 1.9, 14)), m), l = new T.Mesh(geo('barl', () => new T.SphereGeometry(.28, 10, 8)), mat('#ffb52e', true)); a.position.y = .95; l.position.y = 2.1; g.add(a, l);
+  } else { g.add(new T.Mesh(geo('sb', () => new T.IcosahedronGeometry(.55, 1)), mat('#fff6a8', true)), new T.Mesh(geo('sr', () => new T.TorusGeometry(.95, .09, 6, 18)), mat('#3ff0ff', true))); }
   return g;
 }
 

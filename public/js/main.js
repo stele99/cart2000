@@ -61,7 +61,7 @@ let autoJoin = Q.get('raum');
 const on = {
   hi(m) { urls = m.urls; if (pending) { send(pending); pending = autoJoin = null; } else if (!backRoom && autoJoin) send({ t: 'join', code: autoJoin, ...profile() }); autoJoin = null; },
   pong(m) { const n = performance.now(), rtt = n - m.a; if (rtt <= bestRtt + 1) { bestRtt = rtt; offset = m.T + rtt / 2 - n; } else bestRtt += .5; },
-  rooms(m) { $('rooms').replaceChildren(...m.list.map(r => { const b = document.createElement('button'); b.textContent = r.open ? `Mitfahren bei ${r.host}` : `${r.host} fährt gerade`; const s = document.createElement('span'); s.textContent = `${r.n}/4`; b.append(s); b.disabled = !r.open; b.onclick = () => { tap(); send({ t: 'join', code: r.code, ...profile() }); }; return b; })); },
+  rooms(m) { $('rooms').replaceChildren(...m.list.map(r => { const b = document.createElement('button'); b.textContent = r.open ? `Mitfahren bei ${r.host}` : `${r.host} fährt gerade`; const s = document.createElement('span'); s.textContent = `${r.n}/8`; b.append(s); b.disabled = !r.open; b.onclick = () => { tap(); send({ t: 'join', code: r.code, ...profile() }); }; return b; })); },
   err(m) { if (!room) p2p?.close(); toast(m.m); }, lost() { p2p?.close(); remember(null); endRace(); room = null; show('home'); },
   left() { p2p?.close(); room = null; remember(null); endRace(); history.replaceState(null, '', location.pathname); show('home'); },
   room(m) { room = m; remember(m.code); if (m.phase === 'lobby') { endRace(); show('lobby'); renderLobby(); } else if (m.phase === 'results') renderNext(); },
@@ -70,19 +70,21 @@ const on = {
 };
 
 // ---------- Menues ----------
+const PADW = 70, SENS = { sanft: .72, normal: .88, direkt: 1.15 }; let sens = store('kk_steer') || 'normal'; if (!SENS[sens]) sens = 'normal';
 const tap = () => { snd.unlock(); snd.play('click'); };
 addEventListener('pointerdown', () => snd.unlock(), true); addEventListener('touchend', () => snd.unlock(), true); addEventListener('keydown', () => snd.unlock(), true);
 let screen = 'home';
 const show = s => { screen = s; for (const k of ['home', 'lobby', 'hud', 'results']) $(k).hidden = k !== s; $('full').hidden = s === 'hud' || !document.documentElement.requestFullscreen; };
 let toastT; const toast = (m, stay) => { clearTimeout(toastT); $('toast').textContent = m || $('toast').textContent; $('toast').classList.toggle('on', !!m); if (m && !stay) toastT = setTimeout(() => $('toast').classList.remove('on'), 3500); };
-const face = i => { if (i === 6) return '<svg class="face" viewBox="0 0 32 32" aria-hidden="true"><circle cx="4.5" cy="18" r="3" fill="#e9b08c"/><circle cx="27.5" cy="18" r="3" fill="#e9b08c"/><circle cx="16" cy="18" r="12" fill="#f3c3a0"/><path d="M3.5 17Q2 2 16 2t12.5 15l-3-4-2 1-3-3-2 3-3-3-3 3-2-3-3 4-2-1z" fill="#33241c"/><circle cx="11.5" cy="17.5" r="1.6" fill="#3a2a1c"/><circle cx="20.5" cy="17.5" r="1.6" fill="#3a2a1c"/><path d="M9.5 21.5h13q-1.5 6-6.5 6t-6.5-6z" fill="#fff" stroke="#a5493f"/><path d="M9 31q7-4 14 0z" fill="#6a35d9"/></svg>'; const d = DRIVERS[i], x = ['<path d="M16 6V2" stroke="#23232e" stroke-width="2"/><circle cx="16" cy="2.5" r="2.5" fill="#ffd23f"/>', '<ellipse cx="11" cy="4" rx="5" ry="2.5" fill="#8fd94f" transform="rotate(25 11 4)"/><ellipse cx="21" cy="4" rx="5" ry="2.5" fill="#8fd94f" transform="rotate(-25 21 4)"/>', `<path d="M13 8l3-8 3 8z" fill="${d.trim}" stroke="${d.color}"/>`, `<path d="M4 12 3 2l8 5zM28 12l1-10-8 5z" fill="${d.color}"/>`, `<path d="M8 8l2-7 4 5 2-6 2 6 4-5 2 7z" fill="${d.color}"/>`, `<circle cx="6" cy="7" r="5" fill="${d.color}"/><circle cx="26" cy="7" r="5" fill="${d.color}"/>`][i]; return `<svg class="face" viewBox="0 0 32 32" aria-hidden="true">${x}<circle cx="16" cy="18" r="13" fill="${d.color}"/><rect x="6" y="12" width="20" height="11" rx="5.5" fill="#23232e"/><circle cx="12" cy="17" r="2.2" fill="#aef8ff"/><circle cx="20" cy="17" r="2.2" fill="#aef8ff"/></svg>`; };
+const face = i => { if (i === 6) return '<svg class="face" viewBox="0 0 32 32" aria-hidden="true"><circle cx="4.5" cy="18" r="3" fill="#e9b08c"/><circle cx="27.5" cy="18" r="3" fill="#e9b08c"/><circle cx="16" cy="18" r="12" fill="#f3c3a0"/><path d="M3.5 17Q2 2 16 2t12.5 15l-3-4-2 1-3-3-2 3-3-3-3 3-2-3-3 4-2-1z" fill="#33241c"/><circle cx="11.5" cy="17.5" r="1.6" fill="#3a2a1c"/><circle cx="20.5" cy="17.5" r="1.6" fill="#3a2a1c"/><path d="M9.5 21.5h13q-1.5 6-6.5 6t-6.5-6z" fill="#fff" stroke="#a5493f"/><path d="M9 31q7-4 14 0z" fill="#6a35d9"/></svg>'; const d = DRIVERS[i], x = ['<path d="M16 6V2" stroke="#23232e" stroke-width="2"/><circle cx="16" cy="2.5" r="2.5" fill="#ffd23f"/>', '<ellipse cx="11" cy="4" rx="5" ry="2.5" fill="#8fd94f" transform="rotate(25 11 4)"/><ellipse cx="21" cy="4" rx="5" ry="2.5" fill="#8fd94f" transform="rotate(-25 21 4)"/>', `<path d="M13 8l3-8 3 8z" fill="${d.trim}" stroke="${d.color}"/>`, `<path d="M4 12 3 2l8 5zM28 12l1-10-8 5z" fill="${d.color}"/>`, `<path d="M8 8l2-7 4 5 2-6 2 6 4-5 2 7z" fill="${d.color}"/>`, `<circle cx="6" cy="7" r="5" fill="${d.color}"/><circle cx="26" cy="7" r="5" fill="${d.color}"/>`, '', '<path d="M16 7V2M5 2h22" stroke="#c77a35" stroke-width="3" stroke-linecap="round"/>'][i]; return `<svg class="face" viewBox="0 0 32 32" aria-hidden="true">${x}<circle cx="16" cy="18" r="13" fill="${d.color}"/><rect x="6" y="12" width="20" height="11" rx="5.5" fill="#23232e"/><circle cx="12" cy="17" r="2.2" fill="#aef8ff"/><circle cx="20" cy="17" r="2.2" fill="#aef8ff"/></svg>`; };
 const minis = TRACKS.map(t => { const k = new Track(t.id); let d = ''; for (let i = 0; i < k.n; i += 6) d += `${d ? 'L' : 'M'}${(-k.x[i]).toFixed(0)} ${(-k.z[i]).toFixed(0)}`; return `<svg viewBox="-165 -155 330 310" aria-hidden="true"><path d="${d}Z" fill="none" stroke="#1b1a26" stroke-width="20" stroke-linejoin="round"/></svg>`; });
 const li = (p, extra, cls = '') => { const l = document.createElement('li'); l.className = cls; l.innerHTML = face(p.driver); const n = document.createElement('span'); n.className = 'n'; n.textContent = p.name; const s = document.createElement('small'); s.textContent = extra; l.append(n, s); return l; };
 let lobbyKarts = [], qrFor = '';
 function renderLobby() {
   const host = room.host === room.you, me = room.players.find(p => p.id === room.you); $('lcode').textContent = room.code;
   const items = room.players.map(p => li(p, [p.id === room.host ? 'Gastgeber' : '', p.points ? p.points + ' P.' : ''].filter(Boolean).join(' · '), p.id === room.you ? 'me' : ''));
-  for (let i = items.length; i < 4; i++) { const l = document.createElement('li'); l.className = 'empty'; l.textContent = room.bots ? 'Frei (Computer fährt mit)' : 'Frei'; items.push(l); } $('plist').replaceChildren(...items);
+  { const n = room.size - items.length, l = document.createElement('li'); l.className = 'empty'; l.textContent = n > 0 && room.bots ? `+ ${n} Computergegner` : items.length < 8 ? 'Platz für Mitspieler' : ''; if (l.textContent) items.push(l); }
+  $('size').replaceChildren(...[4, 6, 8].map(n => { const b = document.createElement('button'); b.textContent = n; b.className = room.size === n ? 'on' : ''; b.disabled = !host; b.onclick = () => { tap(); send({ t: 'opt', size: n }); }; return b; })); $('plist').replaceChildren(...items);
   $('drivers').replaceChildren(...DRIVERS.map((d, i) => { const b = document.createElement('button'); b.innerHTML = face(i); b.setAttribute('aria-label', d.name); b.className = me.driver === i ? 'on' : ''; b.disabled = room.players.some(p => p !== me && p.driver === i); b.onclick = () => { tap(); store('kk_driver', i); send({ t: 'driver', driver: i }); }; return b; }));
   $('tracks').replaceChildren(...TRACKS.map((t, i) => { const b = document.createElement('button'); b.innerHTML = `${minis[i]}<span>${t.name}<small>${t.info}</small></span>`; b.className = room.track === i ? 'on' : ''; b.disabled = !host; b.onclick = () => { tap(); send({ t: 'opt', track: i }); }; return b; }));
   $('laps').replaceChildren(...[1, 2, 3, 5].map(n => { const b = document.createElement('button'); b.textContent = n; b.className = room.laps === n ? 'on' : ''; b.disabled = !host; b.onclick = () => { tap(); send({ t: 'opt', laps: n }); }; return b; }));
@@ -100,6 +102,8 @@ $('leave').onclick = $('rleave').onclick = () => { tap(); send({ t: 'leave' }); 
 const muteIcon = () => { $('mute').innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 9v6h4l5 4V5L7 9z" fill="currentColor"/>${snd.isMuted() ? '<path d="m16 9 6 6m0-6-6 6"/>' : '<path d="M16 9q2 3 0 6M19 6q4 6 0 12"/>'}</svg>`; }; $('mute').onclick = () => { snd.unlock(); snd.setMuted(!snd.isMuted()); muteIcon(); }; muteIcon();
 const gfxText = () => { $('gfx').textContent = `Grafik: ${quality === 'auto' ? 'Automatisch' : TIERS[quality]?.name}`; }; gfxText();
 $('gfx').onclick = () => { tap(); quality = { auto: '2', 2: '1', 1: '0', 0: 'auto' }[quality] ?? 'auto'; store('kk_gfx', quality); pickTier(); resize(); gfxText(); };
+const steerText = () => { $('steerset').textContent = `Lenkung: ${sens[0].toUpperCase() + sens.slice(1)}`; }; steerText();
+$('steerset').onclick = () => { tap(); sens = { sanft: 'normal', normal: 'direkt', direkt: 'sanft' }[sens]; store('kk_steer', sens); steerText(); };
 // PWA: offline-faehig und installierbar (nur ueber https bzw. localhost moeglich)
 let installEv; const standalone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone, ios = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 if (!SERVER && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -109,7 +113,7 @@ $('full').onclick = async () => { try { if (document.fullscreenElement) await do
 
 // ---------- Steuerung ----------
 const inp = { steer: 0, drift: false, brake: false }, keys = {}; let padId = null, padX = 0, padV = 0;
-const pad = $('pad'), padMove = e => { padV = Math.max(-1, Math.min(1, (e.clientX - padX) / 48)); if (Math.abs(padV) === 1) padX = e.clientX - padV * 48; $('knob').style.setProperty('--k', padV); };
+const pad = $('pad'), padMove = e => { padV = Math.max(-1, Math.min(1, (e.clientX - padX) / PADW)); if (Math.abs(padV) === 1) padX = e.clientX - padV * PADW; $('knob').style.setProperty('--k', padV); };
 pad.onpointerdown = e => { if (padId !== null) return; padId = e.pointerId; try { pad.setPointerCapture(padId); } catch {} padX = e.clientX; padV = 0; const r = pad.getBoundingClientRect(); $('knob').style.left = Math.max(80, e.clientX - r.left) + 'px'; $('knob').style.top = e.clientY - r.top + 'px'; pad.classList.add('live'); padMove(e); };
 pad.onpointermove = e => { if (e.pointerId === padId) padMove(e); };
 const padEnd = e => { if (e && e.pointerId !== padId) return; padId = null; padV = 0; pad.classList.remove('live'); }; pad.onpointerup = pad.onpointercancel = pad.onlostpointercapture = padEnd;
@@ -122,12 +126,15 @@ let lock; const wake = async () => { try { lock = await navigator.wakeLock?.requ
 function readInput(k) {
   if (AUTO || race.fin) { const a = botInput(k, track, AUTO ? [-3, 3, -1, 1][(room.you || 0) % 4] : 0, race.traps); if (AUTO && !race.fin && race.item >= 1 && race.item < 9 && Math.random() < .02) send({ t: 'use' }); return a; }
   const kb = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
-  inp.steer = kb || Math.sign(padV) * Math.max(0, Math.abs(padV) - .08) / .92; inp.drift = !!(touch.drift || keys.Space || keys.ShiftLeft); inp.brake = !!(touch.brake || keys.ArrowDown || keys.KeyS); return inp;
+  inp.steer = Math.min(1, SENS[sens]) * (kb || Math.sign(padV) * Math.min(1, Math.max(1, SENS[sens]) * (Math.max(0, Math.abs(padV) - .06) / .94) ** 1.5)); inp.assist = true; inp.drift = !!(touch.drift || keys.Space || keys.ShiftLeft); inp.brake = !!(touch.brake || keys.ArrowDown || keys.KeyS); return inp;
 }
 
 // ---------- Rennen ----------
 const ICONS = { 1: '<path d="M28 3 9 28h12l-4 19 22-27H26z" fill="#ff5a1f" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>', 2: '<g fill="#ffd9f3" stroke="#c2478f" stroke-width="2.5"><circle cx="15" cy="32" r="10"/><circle cx="35" cy="33" r="9"/><circle cx="25" cy="21" r="12"/></g>', 3: '<circle cx="25" cy="25" r="11" fill="#fff6a8" stroke="#1b1a26" stroke-width="2.5"/><ellipse cx="25" cy="25" rx="21" ry="8" fill="none" stroke="#12b9cf" stroke-width="4" transform="rotate(-25 25 25)"/>', 4: '<circle cx="25" cy="25" r="19" fill="#8ff0ff" fill-opacity=".7" stroke="#fff" stroke-width="3"/><path d="M14 21q3-9 12-9" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>' };
-const INAMES = { 1: 'Turbo', 2: 'Schaum', 3: 'Funkball', 4: 'Blase' };
+ICONS[5] = [[15, 17], [35, 17], [25, 34]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="8" fill="#fff6a8" stroke="#12b9cf" stroke-width="4"/>`).join('');
+ICONS[6] = '<path d="M15 44 19 8h12l4 36z" fill="#fff8ec" stroke="#1b1a26" stroke-width="2.5"/><path d="M18 16h14l1 9H17zM16 34h18l1 9H15z" fill="#ff5a1f"/>';
+ICONS[7] = '<path d="M9 8h10v18a6 6 0 0 0 12 0V8h10v18a16 16 0 0 1-32 0z" fill="#e0315a" stroke="#fff" stroke-width="2.5"/><path d="M9 8h10v8H9zM31 8h10v8H31z" fill="#fff"/>';
+const INAMES = { 1: 'Turbo', 2: 'Schaum', 3: 'Funkball', 4: 'Blase', 5: 'Dreifach-Funkball', 6: 'Straßensperre', 7: 'Magnet' };
 function startRace(m) {
   endRace(); clearKarts(lobbyKarts); loadWorld(m.track); show('hud'); snd.stopMusic(); snd.preload(m.track);
   const g = m.grid.find(a => a[0] === room.you), k = newKart({ x: g[1], z: g[2], h: g[3], y: 0 }), pr = track.project(k.x, k.z); k.y = pr.y; k.s = pr.s; k.i = pr.i;
@@ -140,11 +147,11 @@ function startRace(m) {
 function endRace() { if (!race) return; for (const k of race.karts.values()) { scene.remove(k.o.root); k.o.dispose(); k.eng?.stop(); } for (const o of race.things.values()) scene.remove(o.o); race.engine.stop(); race = null; snd.stopMusic(); lock?.release?.().catch(() => {}); }
 const fmt = ms => { const t = Math.floor(ms / 100); return `${Math.floor(t / 600)}:${String(Math.floor(t / 10) % 60).padStart(2, '0')},${t % 10}`; };
 let msgT; const flash = (m, ms = 1500) => { $('msg').textContent = m; $('msg').style.opacity = 1; clearTimeout(msgT); msgT = setTimeout(() => { $('msg').style.opacity = 0; }, ms); };
-function setItem(i, force) { if (!race || (race.item === i && !force)) return; if (race.item === 9 && i) snd.play('got'); race.item = i; const b = $('item'); b.classList.toggle('has', i > 0 && i < 9); b.innerHTML = i === 9 ? '…' : i ? `<svg viewBox="0 0 50 50">${ICONS[i]}</svg>` : 'Item'; b.setAttribute('aria-label', INAMES[i] ? INAMES[i] + ' benutzen' : 'Kein Item'); }
+function setItem(i, force, n = 1) { if (!race || (race.item === i && race.ammo === n && !force)) return; race.ammo = n; if (race.item === 9 && i) snd.play('got'); race.item = i; const b = $('item'); b.classList.toggle('has', i > 0 && i < 9); b.innerHTML = i === 9 ? '…' : i ? `<svg viewBox="0 0 50 50">${ICONS[i]}</svg>${i === 5 ? `<b>${n}</b>` : ''}` : 'Item'; b.setAttribute('aria-label', INAMES[i] ? INAMES[i] + ' benutzen' : 'Kein Item'); }
 function onSnap(m) {
   if (!race || race.snaps.at(-1)?.T >= m.T) return; race.snaps.push(m); if (race.snaps.length > 12) race.snaps.shift();
-  world.crystals.forEach((c, i) => { c.userData.off = m.c.includes(i); }); race.traps = m.o.filter(o => o[1] === 2).map(o => ({ x: o[2], z: o[3] }));
-  for (const a of m.k) { const k = race.karts.get(a[0]); if (!k) continue; k.rank = a[7]; k.total = a[6]; k.shield = !!(a[5] & 4); if (k.own) { setItem(a[8]); race.fin = !!(a[5] & 32); const lap = Math.floor(a[6] / track.len); if (lap > race.lap && !race.fin) { race.lap = lap; snd.play('lap'); const last = lap === race.laps - 1; flash(last ? 'Letzte Runde!' : `Runde ${lap + 1}`); if (last) snd.setTempo(1.12); } } }
+  world.crystals.forEach((c, i) => { c.userData.off = m.c.includes(i); }); race.traps = m.o.filter(o => o[1] !== 3).map(o => ({ x: o[2], z: o[3] }));
+  for (const a of m.k) { const k = race.karts.get(a[0]); if (!k) continue; k.rank = a[7]; k.total = a[6]; k.shield = !!(a[5] & 4); k.slowed = !!(a[5] & 64); if (k.own) { setItem(a[8], false, a[9]); race.fin = !!(a[5] & 32); const lap = Math.floor(a[6] / track.len); if (lap > race.lap && !race.fin) { race.lap = lap; snd.play('lap'); const last = lap === race.laps - 1; flash(last ? 'Letzte Runde!' : `Runde ${lap + 1}`); if (last) snd.setTempo(1.12); } } }
   const seen = new Set(); for (const [id, type, x, z] of m.o) { seen.add(id); let o = race.things.get(id); if (!o) { o = { o: makeThing(type), type, x, z }; scene.add(o.o); o.o.position.set(x, track.project(x, z).y + (type === 3 ? .9 : 0), z); race.things.set(id, o); } o.x = x; o.z = z; } for (const [id, o] of race.things) if (!seen.has(id)) { if (o.type === 3) fx.emit(o.o.position.x, o.o.position.y, o.o.position.z, '#7df3ff', 14, 5, 5); scene.remove(o.o); race.things.delete(id); }
   $('left').textContent = m.left ? `Rennen endet in ${m.left} s` : '';
 }
@@ -155,6 +162,8 @@ function onEvent(m) {
   if (m.k === 'turbo') { if (own) me.boost = 1.8; snd.play('boost', v); }
   if (m.k === 'hit') { if (own) { me.spin = 1.1; race.shake = .5; flash(m.by === m.p ? 'In den eigenen Schaum!' : `Erwischt von ${by}!`); navigator.vibrate?.(180); } else if (m.by === room.you) flash(`${k.name} getroffen!`); fx.emit(k.st.x, k.st.y + 1, k.st.z, '#ffe66b', 26, 7, 7); snd.play('hit', v); }
   if (m.k === 'block') { if (own) flash('Abgewehrt!'); snd.play('block', v); }
+  if (m.k === 'mag') { if (own) { me.slow = 3; flash(`${by} bremst dich!`); navigator.vibrate?.(120); } else if (m.by === room.you) flash(`${k.name} wird gebremst!`); snd.play('drop', v); }
+  if (m.k === 'wall') { if (m.to === room.you) flash('Achtung, Sperre!'); else if (own) flash(`Sperre vor ${race.karts.get(m.to)?.name}!`); snd.play('block', m.to === room.you ? 1 : v); }
   if (['drop', 'shoot', 'shield'].includes(m.k)) snd.play(m.k, v);
   if (m.k === 'fin' && own) { race.fin = true; race.finT = srvNow() - race.startAt; flash(m.place === 1 ? 'Sieg!' : `Im Ziel: Platz ${m.place}`, 6000); snd.stopMusic(); snd.play(m.place === 1 ? 'win' : 'done'); }
 }
@@ -205,6 +214,7 @@ function updateRace(dt, t) {
     o.o.update(o.st, t, dt); const s = o.st, d = Math.hypot(s.x - cam.position.x, s.z - cam.position.z); o.eng?.set(s.v, d, false, false, s.boost); if (o.o.label) o.o.label.visible = d > 7 && d < 90;
     const back = [s.x - Math.sin(s.r) * 1.3, s.y + .3, s.z - Math.cos(s.r) * 1.3];
     if (s.drift && s.v > 8 && Math.random() < dt * 60) { const lvl = o.own ? driftLevel(k) : 1; fx.emit(...back, ['#ffffff', '#4fd8ff', '#ff9d1c'][lvl], 2, 2.5, 3); }
+    if (o.slowed && Math.random() < dt * 45) fx.emit(s.x, s.y + 1, s.z, '#ff4f7a', 1, 4, 3, 2);
     if (s.boost && Math.random() < dt * 40) fx.emit(...back, '#ffb52e', 1, 1.5, 1.5, 1);
     if (o.own && k.off && k.v > 6 && Math.random() < dt * 40) fx.emit(...back, world.theme.shoulder, 2, 2, 3);
   }
@@ -218,7 +228,8 @@ function updateRace(dt, t) {
   // Anzeige
   if ((hudT -= dt) < 0) {
     hudT = .1; const r = others.filter(o => o.rank).sort((x, y) => x.rank - y.rank); $('place').innerHTML = `<b>${own.rank || 1}</b><small>/${others.length}</small>`; $('lap').textContent = `Runde ${Math.min(race.laps, Math.max(1, Math.floor((own.total || 0) / track.len) + 1))}/${race.laps}`; $('time').textContent = fmt(race.finT ?? Math.max(0, run ? T0 - race.startAt : 0)); $('speed').firstElementChild.textContent = Math.round(Math.abs(k.v) * 3.2);
-    $('order').replaceChildren(...r.map(o => { const l = document.createElement('li'), i = document.createElement('i'); i.style.background = DRIVERS[o.driver].color; l.append(i, `${o.rank}. ${o.name}`); if (o.own) l.className = 'me'; return l; }));
+    const mi = r.findIndex(o => o.own), from = Math.max(0, Math.min(mi - 2, r.length - 5));
+    $('order').replaceChildren(...r.slice(from, from + 5).map(o => { const l = document.createElement('li'), i = document.createElement('i'); i.style.background = DRIVERS[o.driver].color; l.append(i, `${o.rank}. ${o.name}`); if (o.own) l.className = 'me'; return l; }));
     const wrong = run && k.v > 5 && Math.cos(angDiff(k.m, track.at(k.s).h)) < -.3; race.wrong = wrong ? (race.wrong || 0) + .1 : 0; if (race.wrong > .8) flash('Falsche Richtung!', 500);
     mc.clearRect(0, 0, 220, 220); mc.drawImage(base, 0, 0); for (const o of [...others].sort((x, y) => x.own - y.own)) { const [x, y] = mp(o.st.x, o.st.z); mc.beginPath(); mc.arc(x, y, o.own ? 11 : 8, 0, 7); mc.fillStyle = DRIVERS[o.driver].color; mc.fill(); mc.lineWidth = 3; mc.strokeStyle = o.own ? '#1b1a26' : '#fff'; mc.stroke(); }
   }
