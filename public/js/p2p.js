@@ -37,15 +37,16 @@ export class P2P {
   }
   guest(c) { // zwei Kanaele pro Mitspieler: main (sicher, geordnet) und fast (Positionen)
     c.on('open', () => {
+      if (!this.guests) return c.close();
       if (c.label === 'main') {
         this.guests.get(c.peer)?.end();
         const x = { main: c, fast: this.early?.peer === c.peer ? this.early : null, seen: performance.now() }; this.early = null;
         x.link = hub.connect(s => { const f = x.fast?.open && (s.startsWith('{"t":"snap"') || s.startsWith('{"t":"pong"')); try { (f ? x.fast : x.main).send(s); } catch {} });
-        x.end = () => { if (this.guests.get(c.peer) === x) this.guests.delete(c.peer); x.link.close(); x.main.close(); x.fast?.close(); };
+        x.end = () => { if (this.guests?.get(c.peer) === x) this.guests.delete(c.peer); x.link.close(); x.main.close(); x.fast?.close(); };
         this.guests.set(c.peer, x); c.on('close', x.end); c.on('error', x.end);
       } else { const x = this.guests.get(c.peer); if (x) x.fast = c; else this.early = c; }
     });
-    c.on('data', d => { const x = this.guests.get(c.peer); if (x && typeof d === 'string' && d.length < 4096) { x.seen = performance.now(); x.link.receive(d); } });
+    c.on('data', d => { const x = this.guests?.get(c.peer); if (x && typeof d === 'string' && d.length < 4096) { x.seen = performance.now(); x.link.receive(d); } });
   }
 
   // ---------- Mitspieler ----------
@@ -54,7 +55,7 @@ export class P2P {
     let done = false; const again = fatal => {
       if (done || g !== this.gen) return; done = true; clearTimeout(limit); clearInterval(this.watch); const was = this.open; this.open = false; this.peer?.destroy(); this.peer = null;
       if (was) { this.had = true; tries = 0; }
-      if (tries >= (this.had ? 7 : 1)) { const m = this.had ? 'Der Gastgeber ist nicht mehr erreichbar.' : fatal || 'Verbindung zum Gastgeber klappt nicht. Seid ihr im selben WLAN?'; this.close(); return this.cb.failed(m); }
+      if (tries >= (this.had ? 3 : 1)) { const m = this.had ? 'Der Gastgeber ist nicht mehr erreichbar.' : fatal || 'Verbindung zum Gastgeber klappt nicht. Seid ihr im selben WLAN?'; this.close(); return this.cb.failed(m); }
       if (this.had) this.cb.lostLink(); setTimeout(() => { if (g === this.gen) this.join(code, tries + 1); }, 1200);
     };
     const limit = setTimeout(() => again(), 12000);
@@ -70,13 +71,14 @@ export class P2P {
         clearInterval(this.watch); this.watch = setInterval(() => { if (performance.now() - this.seen > 12000) again(); }, 2000);
         this.cb.opened();
       });
-      const got = d => { if (done || g !== this.gen) return; this.seen = performance.now(); this.cb.receive(d); };
+      const got = d => { if (done || g !== this.gen) return; this.seen = performance.now(); if (d === '{"t":"end"}') { done = true; this.close(); return this.cb.failed('Der Gastgeber hat den Raum geschlossen.'); } this.cb.receive(d); };
       m.on('data', got); m.on('close', () => again()); m.on('error', () => again());
     });
   }
   close() {
-    this.gen++; this.open = false; this.had = false; flag(false); clearInterval(this.watch); this.stop?.(); this.stop = null;
+    if (this.local) for (const x of this.guests?.values() || []) try { x.main.send('{"t":"end"}'); } catch {}
+    this.guests = null; this.gen++; this.open = false; this.had = false; flag(false); clearInterval(this.watch); this.stop?.(); this.stop = null;
     if (this.local) { this.local = null; hub.closeAll(); }
-    const p = this.peer; this.peer = this.main = this.fast = null; if (p) setTimeout(() => p.destroy(), 150);
+    const p = this.peer; this.peer = this.main = this.fast = null; if (p) setTimeout(() => p.destroy(), 400);
   }
 }

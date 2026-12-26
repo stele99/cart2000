@@ -2,7 +2,13 @@
 
 Kart-Rennen für bis zu 4 Handys im selben WLAN, direkt im Browser. Eigenes Spiel mit eigenen Figuren, Strecken und eigener Musik.
 
-## Starten
+## Direkt am Handy spielen
+https://stele99.github.io/cart2000/ öffnen, „Neues Rennen“ antippen, QR-Code zeigen oder Link teilen.
+Das Handy des Gastgebers leitet das Rennen, die Seite muss dort offen bleiben. Die Handys spielen direkt miteinander (WebRTC). Den Verbindungsaufbau vermittelt der öffentliche Dienst PeerJS, dafür ist Internet nötig.
+
+Seite aktualisieren: `tools/pages.sh ORDNER` baut den Inhalt für den Branch `gh-pages`.
+
+## Alternative: eigener Server im WLAN
 1. Auf einem Computer im WLAN Node.js (ab Version 18) von https://nodejs.org installieren.
 2. Projekt herunterladen (auf GitHub: Code → Download ZIP) und entpacken. Beim ersten Start wird einmalig ein kleines Paket aus dem Internet geladen. Windows: `start-windows.bat` doppelklicken. Mac/Linux: `start-mac-linux.command` starten (oder im Terminal `node server.js`).
 3. Die angezeigte Adresse (z. B. `http://192.168.1.20:3000`) am Handy öffnen, „Neues Rennen“ antippen. Die anderen scannen den QR-Code.
