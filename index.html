@@ -4,6 +4,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#1b1a26">
 <title>Kurvenkracher</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23ff7a1a'/><path d='M4 23 14 9h5l-6 14zm10 0L24 9h5L19 23z' fill='white'/></svg>">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><meta name="apple-mobile-web-app-title" content="Kurvenkracher"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="style.css"></head><body>
 <canvas id="gl"></canvas>
 
@@ -15,6 +16,7 @@
     <button id="create" class="big">Neues Rennen</button>
     <div id="rooms"></div>
     <form id="joinform"><input id="code" maxlength="4" placeholder="Raumcode" aria-label="Raumcode" autocomplete="off" autocapitalize="characters"><button>Beitreten</button></form>
+    <div class="row"><button id="gfx" class="ghost"></button><button id="install" class="ghost" hidden>Installieren</button></div>
   </div>
 </section>
 

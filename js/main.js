@@ -6,6 +6,7 @@ import { makeKart, makeThing, Particles, DRIVERS } from './kart.js';
 import * as snd from './audio.js';
 import { SERVER } from './mode.js';
 import { P2P } from './p2p.js';
+import { Pipeline, TIERS } from './post.js';
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), AUTO = Q.has('auto');
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
@@ -16,16 +17,20 @@ const remember = c => { backRoom = c; try { c ? sessionStorage.kk_room = c : del
 // ---------- 3D-Grundlage ----------
 const canvas = $('gl');
 let renderer; try { renderer = new T.WebGLRenderer({ canvas, antialias: devicePixelRatio < 2.5, powerPreference: 'high-performance' }); } catch { document.body.innerHTML = '<p style="color:#fff;padding:24px">Dieser Browser unterstützt kein WebGL. Bitte eine aktuelle Version von Chrome, Safari oder Firefox verwenden.</p>'; throw new Error('WebGL fehlt'); }
-let ratio = Math.min(devicePixelRatio || 1, 2);
-const scene = new T.Scene(), cam = new T.PerspectiveCamera(70, 1, .3, 1300), fx = new Particles(scene);
-const resize = () => { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; };
-addEventListener('resize', resize); resize();
-
-let world, track, worldId = -1;
+const scene = new T.Scene(), cam = new T.PerspectiveCamera(70, 1, .3, 1300), fx = new Particles(scene), pipe = new Pipeline(renderer); cam.layers.enable(1);
+// Grafikstufe: 'auto' startet am Handy mittel, am Rechner hoch und regelt bei Ruckeln herunter
+let quality = Q.get('q') ?? store('kk_gfx') ?? 'auto', tier, ratio;
+const pickTier = () => { tier = quality === 'auto' ? (matchMedia('(pointer: coarse)').matches ? 1 : 2) : Math.max(0, Math.min(2, +quality || 0)); ratio = Math.min(devicePixelRatio || 1, TIERS[tier].ratio); };
+const resize = () => { pipe.setSize(innerWidth, innerHeight, ratio, tier); cam.aspect = innerWidth / innerHeight; world?.setGrass(TIERS[pipe.tier].grass); };
+const slower = () => { if (ratio > .95) ratio = Math.max(.95, ratio * .85); else if (tier > 0) { tier--; ratio = Math.min(devicePixelRatio || 1, TIERS[tier].ratio); } else if (ratio > .7) ratio *= .85; else return; resize(); };
+addEventListener('resize', () => resize());
+let world, track, worldId = -1, envRT, pmrem;
+pickTier(); resize();
 function loadWorld(id) {
   if (worldId === id) return; if (world) { scene.remove(world.group); world.dispose(); }
   track = new Track(id); world = buildWorld(track); worldId = id; scene.add(world.group);
-  scene.fog = new T.Fog(world.theme.fog, ...world.theme.fogD); renderer.compile(scene, cam); drawMapBase();
+  scene.fog = new T.Fog(world.theme.fog, ...world.theme.fogD); world.setGrass(TIERS[pipe.tier].grass);
+  pmrem ||= new T.PMREMGenerator(renderer); envRT?.dispose(); const es = new T.Scene(), sk = world.sky.clone(); sk.position.set(0, 0, 0); sk.scale.setScalar(.1); es.add(sk); envRT = pmrem.fromScene(es, .02, .1, 200); scene.environment = envRT.texture; scene.environmentIntensity = world.theme.env; renderer.compile(scene, cam); drawMapBase();
 }
 
 // ---------- Verbindung ----------
@@ -70,7 +75,7 @@ addEventListener('pointerdown', () => snd.unlock(), true); addEventListener('tou
 let screen = 'home';
 const show = s => { screen = s; for (const k of ['home', 'lobby', 'hud', 'results']) $(k).hidden = k !== s; $('full').hidden = s === 'hud' || !document.documentElement.requestFullscreen; };
 let toastT; const toast = (m, stay) => { clearTimeout(toastT); $('toast').textContent = m || $('toast').textContent; $('toast').classList.toggle('on', !!m); if (m && !stay) toastT = setTimeout(() => $('toast').classList.remove('on'), 3500); };
-const face = i => { const d = DRIVERS[i], x = ['<path d="M16 6V2" stroke="#23232e" stroke-width="2"/><circle cx="16" cy="2.5" r="2.5" fill="#ffd23f"/>', '<ellipse cx="11" cy="4" rx="5" ry="2.5" fill="#8fd94f" transform="rotate(25 11 4)"/><ellipse cx="21" cy="4" rx="5" ry="2.5" fill="#8fd94f" transform="rotate(-25 21 4)"/>', `<path d="M13 8l3-8 3 8z" fill="${d.trim}" stroke="${d.color}"/>`, `<path d="M4 12 3 2l8 5zM28 12l1-10-8 5z" fill="${d.color}"/>`, `<path d="M8 8l2-7 4 5 2-6 2 6 4-5 2 7z" fill="${d.color}"/>`, `<circle cx="6" cy="7" r="5" fill="${d.color}"/><circle cx="26" cy="7" r="5" fill="${d.color}"/>`][i]; return `<svg class="face" viewBox="0 0 32 32" aria-hidden="true">${x}<circle cx="16" cy="18" r="13" fill="${d.color}"/><rect x="6" y="12" width="20" height="11" rx="5.5" fill="#23232e"/><circle cx="12" cy="17" r="2.2" fill="#aef8ff"/><circle cx="20" cy="17" r="2.2" fill="#aef8ff"/></svg>`; };
+const face = i => { if (i === 6) return '<svg class="face" viewBox="0 0 32 32" aria-hidden="true"><circle cx="4.5" cy="18" r="3" fill="#e9b08c"/><circle cx="27.5" cy="18" r="3" fill="#e9b08c"/><circle cx="16" cy="18" r="12" fill="#f3c3a0"/><path d="M3.5 17Q2 2 16 2t12.5 15l-3-4-2 1-3-3-2 3-3-3-3 3-2-3-3 4-2-1z" fill="#33241c"/><circle cx="11.5" cy="17.5" r="1.6" fill="#3a2a1c"/><circle cx="20.5" cy="17.5" r="1.6" fill="#3a2a1c"/><path d="M9.5 21.5h13q-1.5 6-6.5 6t-6.5-6z" fill="#fff" stroke="#a5493f"/><path d="M9 31q7-4 14 0z" fill="#6a35d9"/></svg>'; const d = DRIVERS[i], x = ['<path d="M16 6V2" stroke="#23232e" stroke-width="2"/><circle cx="16" cy="2.5" r="2.5" fill="#ffd23f"/>', '<ellipse cx="11" cy="4" rx="5" ry="2.5" fill="#8fd94f" transform="rotate(25 11 4)"/><ellipse cx="21" cy="4" rx="5" ry="2.5" fill="#8fd94f" transform="rotate(-25 21 4)"/>', `<path d="M13 8l3-8 3 8z" fill="${d.trim}" stroke="${d.color}"/>`, `<path d="M4 12 3 2l8 5zM28 12l1-10-8 5z" fill="${d.color}"/>`, `<path d="M8 8l2-7 4 5 2-6 2 6 4-5 2 7z" fill="${d.color}"/>`, `<circle cx="6" cy="7" r="5" fill="${d.color}"/><circle cx="26" cy="7" r="5" fill="${d.color}"/>`][i]; return `<svg class="face" viewBox="0 0 32 32" aria-hidden="true">${x}<circle cx="16" cy="18" r="13" fill="${d.color}"/><rect x="6" y="12" width="20" height="11" rx="5.5" fill="#23232e"/><circle cx="12" cy="17" r="2.2" fill="#aef8ff"/><circle cx="20" cy="17" r="2.2" fill="#aef8ff"/></svg>`; };
 const minis = TRACKS.map(t => { const k = new Track(t.id); let d = ''; for (let i = 0; i < k.n; i += 6) d += `${d ? 'L' : 'M'}${(-k.x[i]).toFixed(0)} ${(-k.z[i]).toFixed(0)}`; return `<svg viewBox="-165 -155 330 310" aria-hidden="true"><path d="${d}Z" fill="none" stroke="#1b1a26" stroke-width="20" stroke-linejoin="round"/></svg>`; });
 const li = (p, extra, cls = '') => { const l = document.createElement('li'); l.className = cls; l.innerHTML = face(p.driver); const n = document.createElement('span'); n.className = 'n'; n.textContent = p.name; const s = document.createElement('small'); s.textContent = extra; l.append(n, s); return l; };
 let lobbyKarts = [], qrFor = '';
@@ -93,6 +98,13 @@ $('create').onclick = () => { tap(); store('kk_name', $('name').value); send({ t
 $('joinform').onsubmit = e => { e.preventDefault(); tap(); if ($('code').value.trim()) send({ t: 'join', code: $('code').value.trim(), ...profile() }); };
 $('leave').onclick = $('rleave').onclick = () => { tap(); send({ t: 'leave' }); }; $('bots').onchange = e => send({ t: 'opt', bots: e.target.checked }); $('start').onclick = () => { tap(); send({ t: 'start' }); }; $('next').onclick = () => { tap(); send({ t: 'next' }); };
 const muteIcon = () => { $('mute').innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 9v6h4l5 4V5L7 9z" fill="currentColor"/>${snd.isMuted() ? '<path d="m16 9 6 6m0-6-6 6"/>' : '<path d="M16 9q2 3 0 6M19 6q4 6 0 12"/>'}</svg>`; }; $('mute').onclick = () => { snd.unlock(); snd.setMuted(!snd.isMuted()); muteIcon(); }; muteIcon();
+const gfxText = () => { $('gfx').textContent = `Grafik: ${quality === 'auto' ? 'Automatisch' : TIERS[quality]?.name}`; }; gfxText();
+$('gfx').onclick = () => { tap(); quality = { auto: '2', 2: '1', 1: '0', 0: 'auto' }[quality] ?? 'auto'; store('kk_gfx', quality); pickTier(); resize(); gfxText(); };
+// PWA: offline-faehig und installierbar (nur ueber https bzw. localhost moeglich)
+let installEv; const standalone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone, ios = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (!SERVER && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+$('install').hidden = !(ios && !standalone && !SERVER); addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; $('install').hidden = false; }); addEventListener('appinstalled', () => { $('install').hidden = true; });
+$('install').onclick = async () => { tap(); if (installEv) { installEv.prompt(); await installEv.userChoice; installEv = null; $('install').hidden = true; } else toast('In Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.'); };
 $('full').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen(); await window.screen.orientation?.lock?.('landscape'); } } catch {} };
 
 // ---------- Steuerung ----------
@@ -164,9 +176,9 @@ const pitchAt = (s, r, h) => Math.atan2(track.at(s + 1.5).y - track.at(s - 1.5).
 function frame(now) {
   requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; const dt = Math.min(.1, Math.max(.001, raw)), t = now / 1000;
   // Bei schwachen Handys Aufloesung senken
-  slow = slow * .97 + (raw < .25 ? raw : .016) * .03; if (slow > .025 && ratio > .8 && t > 5 && !document.hidden) { ratio = Math.max(.8, ratio * .82); slow = .016; resize(); }
+  slow = slow * .97 + (raw < .25 ? raw : .016) * .03; if (quality === 'auto' && slow > .024 && t > 4 && !document.hidden) { slow = .012; slower(); }
   if (race) updateRace(dt, t); else if (world) { const a = t * .12, g = track.at(-12); camP.set(g.x + Math.sin(a) * 15, g.y + 5.5, g.z + Math.cos(a) * 15); cam.position.copy(camP); cam.fov = 60; cam.lookAt(g.x, g.y + 1, g.z); for (const k of lobbyKarts) k.update(k.st, t, dt); }
-  cam.updateProjectionMatrix(); fx.update(dt); world?.update(t, dt, cam.position); renderer.render(scene, cam);
+  cam.updateProjectionMatrix(); fx.update(dt); world?.update(t, dt, cam.position); if (world && !window.KK_NODRAW) { const c = race ? race.me.y : track.at(-12).y; pipe.render(scene, cam, world, world.plane(c), t); }
 }
 function updateRace(dt, t) {
   const T0 = srvNow(), run = T0 >= race.startAt, k = race.me, others = [...race.karts.values()];
@@ -210,6 +222,6 @@ function updateRace(dt, t) {
     mc.clearRect(0, 0, 220, 220); mc.drawImage(base, 0, 0); for (const o of [...others].sort((x, y) => x.own - y.own)) { const [x, y] = mp(o.st.x, o.st.z); mc.beginPath(); mc.arc(x, y, o.own ? 11 : 8, 0, 7); mc.fillStyle = DRIVERS[o.driver].color; mc.fill(); mc.lineWidth = 3; mc.strokeStyle = o.own ? '#1b1a26' : '#fff'; mc.stroke(); }
   }
 }
-if (Q.has('debug')) window.KK = { get race() { return race; }, get room() { return room; }, snd, send, get track() { return track; }, get ratio() { return ratio; }, renderer };
+if (Q.has('debug')) window.KK = { get race() { return race; }, get room() { return room; }, snd, send, get track() { return track; }, get ratio() { return ratio; }, get tier() { return pipe.tier; }, renderer };
 $('share').hidden = !navigator.share; if (p2p) $('invnote').textContent = 'Code scannen oder Link teilen. Im selben WLAN läuft es am flüssigsten. Dein Handy leitet das Rennen: Seite offen lassen.';
 show('home'); loadWorld(0); connect(); requestAnimationFrame(frame);
