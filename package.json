@@ -1,0 +1,10 @@
+{
+  "name": "kurvenkracher",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Kart-Rennen fuer bis zu 4 Handys im WLAN, direkt im Browser",
+  "type": "module",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "ws": "^8.18.0" }
+}

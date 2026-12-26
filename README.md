@@ -1,0 +1,27 @@
+# Kurvenkracher
+
+Kart-Rennen für bis zu 4 Handys im selben WLAN, direkt im Browser. Eigenes Spiel mit eigenen Figuren, Strecken und eigener Musik.
+
+## Starten
+1. Auf einem Computer im WLAN Node.js (ab Version 18) von https://nodejs.org installieren.
+2. Projekt herunterladen (auf GitHub: Code → Download ZIP) und entpacken. Beim ersten Start wird einmalig ein kleines Paket aus dem Internet geladen. Windows: `start-windows.bat` doppelklicken. Mac/Linux: `start-mac-linux.command` starten (oder im Terminal `node server.js`).
+3. Die angezeigte Adresse (z. B. `http://192.168.1.20:3000`) am Handy öffnen, „Neues Rennen“ antippen. Die anderen scannen den QR-Code.
+
+Der Computer muss an bleiben. Nach dem ersten Start wird zum Spielen kein Internet gebraucht.
+
+## Steuerung
+Gas läuft automatisch.
+- **Links wischen und halten:** lenken
+- **Drift:** beim Lenken halten. Blaue, später orange Funken, dann loslassen = Turbo
+- **Item:** einsetzen. Turbo, Schaum (hinter dir), Funkball (nach vorn), Blase (Schutz)
+- **Tastatur:** Pfeile oder A/D, Leertaste = Drift, Enter = Item, Pfeil runter = Bremse
+
+## Wenn das Handy keine Verbindung bekommt
+- Die Windows-Firewall fragt beim ersten Start: Zugriff für private Netzwerke erlauben.
+- Gast-WLANs trennen Geräte oft voneinander: normales WLAN benutzen.
+- Adresse mit `http://` eintippen, nicht `https://`.
+- Kein Ton am iPhone: Stummschalter prüfen.
+- Port belegt: `node server.js 3001`
+
+## Tests
+`node test/sim.mjs` (Strecken), `node test/protocol.mjs ws://ADRESSE:3000/ws` (Serverregeln). Die Browser-Tests `e2e`, `touch` und `shots` brauchen zusätzlich Playwright.

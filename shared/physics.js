@@ -1,0 +1,86 @@
+// Fahrphysik und Computergegner. Gemeinsam fuer Browser (eigenes Kart) und Server (Bots).
+import { ROAD, WALL, angDiff } from './track.js';
+export const VMAX = 30, VBOOST = 41;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+export function newKart(g) {
+  return { x: g.x, z: g.z, y: g.y, h: g.h, m: g.h, v: 0, i: -1, s: 0, d: 0, steer: 0, drift: 0, charge: 0, boost: 0, spin: 0, bx: 0, bz: 0, off: false, ice: false, wall: false, mul: 1 };
+}
+
+// inp: {steer -1..1 (rechts = +), brake, drift}. Rueckgabe: Liste von Ereignissen fuer Ton/Effekte
+export function stepKart(k, inp, tr, dt) {
+  const ev = [];
+  k.steer += clamp(inp.steer - k.steer, -8 * dt, 8 * dt);
+  k.boost = Math.max(0, k.boost - dt);
+  let target = (k.boost > 0 ? VBOOST : VMAX) * k.mul;
+  if (k.off && k.boost <= 0) target *= .52;
+  target *= 1 - .07 * Math.abs(k.steer);
+  if (k.spin > 0) {
+    k.spin = Math.max(0, k.spin - dt); k.drift = 0; k.charge = 0; k.boost = 0;
+    k.v *= Math.exp(-3 * dt);
+  } else {
+    if (inp.brake) k.v = Math.max(-8, k.v - (k.v > 0 ? 38 : 12) * dt);
+    else if (k.v < target) k.v = Math.min(target, k.v + (k.boost > 0 ? 45 : 17 * (1.15 - .8 * Math.max(0, k.v) / VMAX)) * dt);
+    else k.v = Math.max(target, k.v - (k.off ? 32 : 14) * dt);
+    // Drift
+    if (inp.drift && !k.drift && Math.abs(k.steer) > .3 && k.v > 13) { k.drift = Math.sign(k.steer); k.charge = 0; ev.push('drift'); }
+    if (k.drift && (!inp.drift || k.v < 10)) {
+      const lvl = driftLevel(k);
+      if (!inp.drift && lvl) { k.boost = Math.max(k.boost, lvl === 2 ? 1.5 : .75); ev.push('boost'); }
+      k.drift = 0; k.charge = 0;
+    }
+    let turn = 1.75 * k.steer * clamp(Math.abs(k.v) / 9, 0, 1) * Math.sign(k.v || 1);
+    if (k.drift) { turn = k.drift * (1.45 + .95 * k.steer * k.drift); k.charge += dt * (k.steer * k.drift > .3 ? 1.15 : .6); }
+    k.h -= turn * dt;
+  }
+  const grip = k.ice ? 2.2 : k.drift ? 5 : 11;
+  k.m += angDiff(k.h, k.m) * (1 - Math.exp(-grip * dt));
+  const bf = Math.exp(-5 * dt); k.bx *= bf; k.bz *= bf;
+  k.x += (Math.sin(k.m) * k.v + k.bx) * dt;
+  k.z += (Math.cos(k.m) * k.v + k.bz) * dt;
+
+  let p = tr.project(k.x, k.z, k.i);
+  const lim = WALL - 1.1;
+  if (Math.abs(p.d) > lim) {
+    const sd = Math.sign(p.d), into = Math.sin(angDiff(p.h, k.m)) * sd * Math.sign(k.v || 1);
+    k.x = p.cx - Math.cos(p.h) * lim * sd; k.z = p.cz + Math.sin(p.h) * lim * sd;
+    if (into > 0) {                     // an der Bande entlanggleiten
+      const fwd = Math.cos(angDiff(k.m, p.h)) >= 0 ? p.h : p.h + Math.PI;
+      if (!k.wall && into > .15) ev.push('wall');
+      k.v *= 1 - Math.min(.5, into * (k.wall ? 1.8 * dt : .45));
+      k.m += angDiff(fwd, k.m) * Math.min(1, 12 * dt);
+      k.h += angDiff(fwd, k.h) * Math.min(1, 5 * dt);
+    }
+    k.wall = true; p = tr.project(k.x, k.z, p.i);
+  } else k.wall = false;
+  k.i = p.i; k.s = p.s; k.d = p.d; k.y = p.y; k.off = Math.abs(p.d) > ROAD + .6; k.ice = tr.iceAt(p.s);
+  for (const pad of tr.pads) {
+    let ds = p.s - pad.s;
+    if (Math.abs(ds) < 3 && Math.abs(p.d - pad.d) < 2.8 && k.spin <= 0) { if (k.boost < .7) ev.push('boost'); k.boost = Math.max(k.boost, 1.0); }
+  }
+  return ev;
+}
+export const driftLevel = k => k.charge > 1.9 ? 2 : k.charge > .85 ? 1 : 0;
+
+// Rempeln: schiebt nur k; der Gegner berechnet seinen Teil selbst
+export function bump(k, ox, oz) {
+  const dx = k.x - ox, dz = k.z - oz, q = Math.hypot(dx, dz);
+  if (q > 2.5) return false;
+  const nx = q > .01 ? dx / q : 1, nz = q > .01 ? dz / q : 0, push = (2.5 - q) * .5;
+  k.x += nx * push; k.z += nz * push;
+  const hit = Math.hypot(k.bx, k.bz) < 2;
+  if (hit) { k.bx += nx * 7; k.bz += nz * 7; }
+  return hit;
+}
+
+// Lenkt entlang der Strecke. lane = Wunsch-Querabstand
+export function botInput(k, tr, lane = 0, traps = []) {
+  const s = k.i < 0 ? tr.project(k.x, k.z).s : k.s;
+  const look = 7 + Math.max(0, k.v) * .42;
+  for (const t of traps) { const q = tr.project(t.x, t.z); let ds = q.s - s; if (ds < 0) ds += tr.len; if (ds < 26 && Math.abs(q.d - lane) < 3) lane = q.d > 0 ? q.d - 4.5 : q.d + 4.5; }
+  const ahead = tr.at(s + look + 6);
+  const cut = clamp(-tr.k[ahead.i] * 130, -4.5, 4.5);   // Kurven innen anfahren
+  const p = tr.at(s + look, clamp(lane + cut, -6.3, 6.3));
+  const e = angDiff(Math.atan2(p.x - k.x, p.z - k.z), k.h);
+  return { steer: clamp(-e * 3.2, -1, 1), brake: Math.abs(e) > .9 && k.v > 16, drift: false };
+}
