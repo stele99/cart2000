@@ -103,11 +103,11 @@ class Room {
     if ((it === 5 || it === 3) && --p.ammo > 0) { p.nextItem = t + 300; return this.shoot(p, t); }
     p.item = 0; p.nextItem = t + 700;
     if (it === 1) { if (!p.client) p.k.boost = 1.8; this.cast({ t: 'ev', k: 'turbo', p: p.id }); }
-    if (it === 2) { const s = p.k.s - 4, c = this.tr.at(s, p.k.d); this.things.push({ id: this.nextThing++, type: 2, x: c.x, z: c.z, by: p.id, armed: t + 500, dies: t + 45000 }); this.cast({ t: 'ev', k: 'drop', p: p.id }); }
+    if (it === 2) { const s = this.tr.clear(p.k.s - 4, true), c = this.tr.at(s, p.k.d); this.things.push({ id: this.nextThing++, type: 2, x: c.x, z: c.z, by: p.id, armed: t + 500, dies: t + 45000 }); this.cast({ t: 'ev', k: 'drop', p: p.id }); }
     if (it === 3 || it === 5) this.shoot(p, t);
     if (it === 6) { // Sperre vor dem Fuehrenden, eine Spur bleibt frei
       const lead = this.ranking().find(q => q !== p && !q.fin) || p, free = Math.random() * 4 | 0;
-      [-5.4, -1.8, 1.8, 5.4].forEach((d, i) => { if (i === free) return; const c = this.tr.at(lead.k.s + 58, d); this.things.push({ id: this.nextThing++, type: 6, x: c.x, z: c.z, by: p.id, armed: Infinity, dies: t + 11000 }); });
+      [-5.4, -1.8, 1.8, 5.4].forEach((d, i) => { if (i === free) return; const c = this.tr.at(this.tr.clear(lead.k.s + 58), d); this.things.push({ id: this.nextThing++, type: 6, x: c.x, z: c.z, by: p.id, armed: Infinity, dies: t + 11000 }); });
       this.cast({ t: 'ev', k: 'wall', p: p.id, to: lead.id });
     }
     if (it === 7) { const q = this.ahead(p, 120); if (t < q.shieldUntil) { q.shieldUntil = 0; this.cast({ t: 'ev', k: 'block', p: q.id }); } else { q.slowUntil = t + 3000; if (!q.client) q.k.slow = 3; this.cast({ t: 'ev', k: 'mag', p: q.id, by: p.id }); } }
@@ -135,8 +135,8 @@ class Room {
         if (!p.client) { // Bot, Verbindung weg, oder jemand hat das Rennen verlassen
           const gap = p.total - lead;
           p.k.mul = p.skill + (gap > 25 ? -.05 : gap < -40 ? .06 : 0);
-          for (let i = 0; i < 2; i++) { stepKart(p.k, botInput(p.k, this.tr, p.lane, traps), this.tr, TICK / 2); for (const q of this.players) if (q !== p) bump(p.k, q.k.x, q.k.z); }
-          p.vis = p.k.h; p.fl = (p.k.boost > 0 ? 1 : 0) | (p.k.spin > 0 ? 2 : 0) | (p.k.off ? 16 : 0);
+          for (let i = 0; i < 2; i++) { stepKart(p.k, botInput(p.k, this.tr, p.lane, traps), this.tr, TICK / 2); for (const q of this.players) if (q !== p) bump(p.k, q.k.x, q.k.z, q.k.lift); }
+          p.vis = p.k.h; p.fl = (p.k.boost > 0 ? 1 : 0) | (p.k.spin > 0 ? 2 : 0) | (p.k.off ? 16 : 0) | (p.k.air || p.k.fall > 0 ? 128 : 0);
           if (p.item && t > p.rollUntil) { p.useAt ||= t + 700 + Math.random() * 2500; if (t > p.useAt && (this.wants(p) || t > p.useAt + 12000)) { p.useAt = p.ammo > 1 ? t + 700 : 0; this.use(p); } }
         }
         this.advance(p);
@@ -164,11 +164,11 @@ class Room {
       }
     }
     const r2 = this.ranking();
-    this.cast({ t: 'snap', T: t, k: this.players.map(p => [p.id, +p.k.x.toFixed(2), +p.k.z.toFixed(2), +p.vis.toFixed(3), +p.k.v.toFixed(1), p.fl | (t < p.shieldUntil ? 4 : 0) | (p.fin ? 32 : 0) | (t < p.slowUntil ? 64 : 0), +p.total.toFixed(1), r2.indexOf(p) + 1, p.item ? (t < p.rollUntil ? 9 : p.item) : 0, p.ammo]), o: this.things.map(o => [o.id, o.type, +o.x.toFixed(2), +o.z.toFixed(2)]), c: this.crystals.flatMap((x, i) => x > t ? [i] : []), left: this.firstFin && this.phase === 'race' ? Math.max(0, Math.ceil(40 - (t - this.firstFin) / 1000)) : 0 });
+    this.cast({ t: 'snap', T: t, k: this.players.map(p => [p.id, +p.k.x.toFixed(2), +p.k.z.toFixed(2), +p.vis.toFixed(3), +p.k.v.toFixed(1), p.fl | (t < p.shieldUntil ? 4 : 0) | (p.fin ? 32 : 0) | (t < p.slowUntil ? 64 : 0), +p.total.toFixed(1), r2.indexOf(p) + 1, p.item ? (t < p.rollUntil ? 9 : p.item) : 0, p.ammo, +(p.k.lift || 0).toFixed(2)]), o: this.things.map(o => [o.id, o.type, +o.x.toFixed(2), +o.z.toFixed(2)]), c: this.crystals.flatMap((x, i) => x > t ? [i] : []), left: this.firstFin && this.phase === 'race' ? Math.max(0, Math.ceil(40 - (t - this.firstFin) / 1000)) : 0 });
   }
   touch(o, t) {
     for (const p of this.players) {
-      if (o.dead || (p.id === o.by && (o.type === 3 || t < o.armed))) continue;
+      if (o.dead || p.fl & 128 || (p.id === o.by && (o.type === 3 || t < o.armed))) continue;
       if ((p.k.x - o.x) ** 2 + (p.k.z - o.z) ** 2 < 4.4) { o.dead = true; this.hit(p, o.by); }
     }
   }
@@ -217,7 +217,7 @@ export function connect(out) {
         case 'next': if (host && r.phase === 'results') r.toLobby(true); break;
         case 'loaded': if (p) p.loaded = true; break;
         case 'use': if (p) r.use(p); break;
-        case 's': if (p?.k && (r.phase === 'race' || r.phase === 'results') && now() >= r.startAt) { if (m.n && m.n < p.seq) break; p.seq = num(m.n); p.k.x = num(m.x, p.k.x); p.k.z = num(m.z, p.k.z); p.vis = num(m.r); p.k.h = p.k.m = num(m.h); p.k.v = num(m.v); p.fl = num(m.f) & 27; } break;
+        case 's': if (p?.k && (r.phase === 'race' || r.phase === 'results') && now() >= r.startAt) { if (m.n && m.n < p.seq) break; p.seq = num(m.n); p.k.x = num(m.x, p.k.x); p.k.z = num(m.z, p.k.z); p.vis = num(m.r); p.k.h = p.k.m = num(m.h); p.k.v = num(m.v); p.fl = num(m.f) & 155; p.k.lift = Math.max(-7, Math.min(5, num(m.y))); } break;
       }
     },
     close() { if (clients.delete(c)) drop(c, false); },
