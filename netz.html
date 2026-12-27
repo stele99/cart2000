@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Kurvenkracher: Netz prüfen</title>
+<style>body{margin:0;padding:24px;font:17px/1.5 system-ui,sans-serif;background:#1b1a26;color:#fff8ec}main{max-width:480px;margin:auto}h1{font-size:24px}li{margin:10px 0}ul{list-style:none;padding:0}b{display:block}a{color:#ffd23f}button{font:700 17px system-ui;padding:12px 18px;border:0;border-radius:12px;background:#ff7a1a;color:#1b1a26}</style></head>
+<body><main><h1>Netz prüfen</h1><p id="sum">Prüfung läuft, das dauert bis zu 12 Sekunden …</p><ul id="out"></ul><p><button onclick="location.reload()">Nochmal prüfen</button></p><p><a href="./">Zum Spiel</a></p></main>
+<script type="module">
+import { NET } from './js/p2p.js';
+const cfg = window.KK_NET || NET.config, out = document.getElementById('out');
+const row = (t, ok, x) => { const l = document.createElement('li'), b = document.createElement('b'); b.textContent = (ok ? '✅ ' : '❌ ') + t; l.append(b, x); out.append(l); };
+// Zwei Verbindungen im selben Handy, die nur ueber den Vermittler reden duerfen: prueft Zugang und Weiterleitung
+const relay = server => new Promise(done => {
+  const o = { iceServers: [server], iceTransportPolicy: 'relay' }, a = new RTCPeerConnection(o), b = new RTCPeerConnection(o), end = r => { clearTimeout(t); a.close(); b.close(); done(r); }, t = setTimeout(() => end(null), 12000);
+  a.onicecandidate = e => e.candidate && b.addIceCandidate(e.candidate).catch(() => {}); b.onicecandidate = e => e.candidate && a.addIceCandidate(e.candidate).catch(() => {});
+  const c = a.createDataChannel('t'); b.ondatachannel = e => { e.channel.onmessage = m => e.channel.send(m.data); }; const times = [];
+  c.onopen = () => c.send(performance.now()); c.onmessage = m => { times.push(performance.now() - m.data); times.length < 8 ? c.send(performance.now()) : end(Math.round(Math.min(...times))); };
+  (async () => { await a.setLocalDescription(await a.createOffer()); await b.setRemoteDescription(a.localDescription); await b.setLocalDescription(await b.createAnswer()); await a.setRemoteDescription(b.localDescription); })().catch(() => end(null));
+});
+const turn = cfg.iceServers.filter(s => String(s.urls).includes('turn:')), res = await Promise.all(turn.map(relay));
+turn.forEach((s, i) => row(i ? 'Ersatz-Vermittler' : 'Vermittler', res[i] !== null, res[i] === null ? 'Nicht erreichbar oder Zugang abgelehnt.' : `Funktioniert, Verzögerung etwa ${res[i]} ms.`));
+document.getElementById('sum').textContent = res.some(r => r !== null) ? 'Gut: Dieses Handy kann über den Vermittler spielen, auch wenn die direkte Verbindung blockiert ist.' : 'Dieses Handy erreicht keinen Vermittler. Probiere ein anderes Netz oder den Hotspot.';
+document.body.dataset.fertig = res.join();
+</script></body></html>
