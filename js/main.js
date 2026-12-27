@@ -44,7 +44,8 @@ const srvNow = () => performance.now() + offset;
 const opened = () => { retry = 0; if (p2p && !p2p.local) load.set(.9, 'Verbunden, Raum wird geöffnet …', .98); bestRtt = 1e9; send({ t: 'hello', token, ...profile(), back: backRoom }); for (let i = 0; i < 6; i++) setTimeout(ping, i * 120); toast(''); };
 // Waehrend die Strecke gebaut wird, warten Nachrichten kurz
 let hold = null; const receive = text => { if (hold) return hold.push(text); const m = JSON.parse(text); on[m.t]?.(m); };
-const load = window.KKL, paint = () => new Promise(ok => { const t = setTimeout(ok, 400); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); ok(); })); });
+// Alte Startseite aus dem Zwischenspeicher ohne Ladebalken: trotzdem spielbar bleiben
+const load = window.KKL || { on: false, set() {}, show() {}, hide() {} }, paint = () => new Promise(ok => { const t = setTimeout(ok, 400); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); ok(); })); });
 const joinShow = code => load.show(`Raum ${String(code).toUpperCase()} wird gesucht …`, .03, () => { pending = autoJoin = null; on.lost(); toast('Abgebrochen'); });
 function joinStep(n, again) {
   if (!load.on || race) return;
