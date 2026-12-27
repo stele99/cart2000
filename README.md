@@ -30,7 +30,7 @@ Gas läuft automatisch.
 
 ## Wenn das Handy keine Verbindung bekommt
 - Die Windows-Firewall fragt beim ersten Start: Zugriff für private Netzwerke erlauben.
-- Mobilfunk: Die Handys verbinden sich direkt oder über die freien Vermittler von PeerJS. Ob das klappt, hängt vom Netz ab. Sicherer Ausweg: Ein Handy macht einen Hotspot auf, die anderen verbinden sich damit.
+- Mobilfunk: Die Handys verbinden sich direkt oder über einen Vermittler (TURN, Gratistarif von ExpressTURN; Zugang in `public/js/p2p.js`). Ob das klappt, hängt vom Netz ab. Sicherer Ausweg: Ein Handy macht einen Hotspot auf, die anderen verbinden sich damit.
 - Gast-WLANs trennen Geräte oft voneinander: normales WLAN benutzen.
 - Adresse mit `http://` eintippen, nicht `https://`.
 - Kein Ton am iPhone: Stummschalter prüfen.

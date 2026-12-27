@@ -4,9 +4,14 @@ import * as hub from '../shared/room.js';
 const PREFIX = 'kurvenkracher-cart2000-', ABC = 'ABCDEFGHKLMNPRSTUVWXYZ';
 const newCode = () => Array.from({ length: 4 }, () => ABC[Math.random() * ABC.length | 0]).join('');
 const FAST = new Set(['s', 'snap', 'ping', 'pong']); // duerfen einander ueberholen, kein Warten auf verlorene Pakete
-// Wege durch Mobilfunknetze: STUN findet die oeffentliche Adresse, TURN (die freien Server von PeerJS) reicht Daten weiter, wenn es direkt nicht geht
-const T1 = 'turn:eu-0.turn.peerjs.com:3478', T2 = 'turn:us-0.turn.peerjs.com:3478';
-const NET = { config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }, { urls: [T1, T1 + '?transport=tcp', T2], username: 'peerjs', credential: 'peerjsp' }], sdpSemantics: 'unified-plan' } };
+// Wege durch Mobilfunknetze: STUN findet die oeffentliche Adresse, TURN reicht Daten weiter, wenn es direkt nicht geht.
+// Der Zugang (ExpressTURN, Gratistarif) ist ohne eigenen Server zwangslaeufig oeffentlich; bei Missbrauch dort neu erzeugen.
+const TURN = 'turn:free.expressturn.com:3478';
+export const NET = { config: { iceServers: [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: [TURN, TURN + '?transport=tcp'], username: '000000002113828372', credential: 'yaOkb+3FWxYZgTamlDrgeFgP7cE=' },
+  { urls: 'turn:eu-0.turn.peerjs.com:3478', username: 'peerjs', credential: 'peerjsp' },
+], sdpSemantics: 'unified-plan' } };
 const HOTSPOT = 'Die Verbindung klappt in diesem Netz nicht. Tipp: Ein Handy schaltet den Hotspot ein, die anderen gehen in dieses WLAN.';
 const full = c => (c.dataChannel?.bufferedAmount || 0) > 12000; // Leitung verstopft: alte Positionen weglassen statt stauen
 let lib; const loadPeer = () => lib ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = new URL('../vendor/peerjs.js', import.meta.url); s.onload = () => ok(window.Peer); s.onerror = () => { lib = null; no(new Error('peerjs')); }; document.head.append(s); });
