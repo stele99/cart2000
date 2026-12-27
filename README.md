@@ -1,6 +1,6 @@
 # Kurvenkracher
 
-Kart-Rennen für bis zu 8 Handys (Feld: 4, 6 oder 8 Fahrer, freie Plätze füllt der Computer) im selben WLAN, direkt im Browser. Eigenes Spiel mit eigenen Figuren, Strecken und eigener Musik.
+Kart-Rennen für bis zu 8 Handys (Feld: 4, 6 oder 8 Fahrer, freie Plätze füllt der Computer) direkt im Browser, im selben WLAN und meist auch über Mobilfunk. Eigenes Spiel mit eigenen Figuren, Strecken und eigener Musik.
 
 ## Direkt am Handy spielen
 https://stele99.github.io/cart2000/ öffnen, „Neues Rennen“ antippen, QR-Code zeigen oder Link teilen.
@@ -30,6 +30,7 @@ Gas läuft automatisch.
 
 ## Wenn das Handy keine Verbindung bekommt
 - Die Windows-Firewall fragt beim ersten Start: Zugriff für private Netzwerke erlauben.
+- Mobilfunk: Die Handys verbinden sich direkt oder über die freien Vermittler von PeerJS. Ob das klappt, hängt vom Netz ab. Sicherer Ausweg: Ein Handy macht einen Hotspot auf, die anderen verbinden sich damit.
 - Gast-WLANs trennen Geräte oft voneinander: normales WLAN benutzen.
 - Adresse mit `http://` eintippen, nicht `https://`.
 - Kein Ton am iPhone: Stummschalter prüfen.
