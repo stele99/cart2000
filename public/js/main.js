@@ -37,19 +37,29 @@ function loadWorld(id) {
 let ws, offset = 0, bestRtt = 1e9, room = null, race = null, urls = [], retry = 0;
 let pending = null; // Tipp vor dem Verbindungsaufbau merken
 const send = m => {
-  if (p2p) { if (p2p.open) p2p.send(m); else if (m.t === 'create' || m.t === 'join') { pending = m; toast(m.t === 'join' ? 'Suche Raum …' : 'Raum wird erstellt …', true); m.t === 'create' ? p2p.host() : p2p.join(m.code); } }
+  if (p2p) { if (p2p.open) p2p.send(m); else if (m.t === 'create' || m.t === 'join') { pending = m; m.t === 'join' ? joinShow(m.code) : toast('Raum wird erstellt …', true); m.t === 'create' ? p2p.host() : p2p.join(m.code); } }
   else if (ws?.readyState === 1) ws.send(JSON.stringify(m)); else if (m.t === 'create' || m.t === 'join') { pending = m; toast('Verbinde …', true); }
 };
 const srvNow = () => performance.now() + offset;
-const opened = () => { retry = 0; bestRtt = 1e9; send({ t: 'hello', token, ...profile(), back: backRoom }); for (let i = 0; i < 6; i++) setTimeout(ping, i * 120); toast(''); };
-const receive = text => { const m = JSON.parse(text); on[m.t]?.(m); };
+const opened = () => { retry = 0; if (p2p && !p2p.local) load.set(.9, 'Verbunden, Raum wird geöffnet …', .98); bestRtt = 1e9; send({ t: 'hello', token, ...profile(), back: backRoom }); for (let i = 0; i < 6; i++) setTimeout(ping, i * 120); toast(''); };
+// Waehrend die Strecke gebaut wird, warten Nachrichten kurz
+let hold = null; const receive = text => { if (hold) return hold.push(text); const m = JSON.parse(text); on[m.t]?.(m); };
+const load = window.KKL, paint = () => new Promise(ok => { const t = setTimeout(ok, 400); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); ok(); })); });
+const joinShow = code => load.show(`Raum ${String(code).toUpperCase()} wird gesucht …`, .03, () => { pending = autoJoin = null; on.lost(); toast('Abgebrochen'); });
+function joinStep(n, again) {
+  if (!load.on || race) return;
+  if (n === 0) again ? load.set(0, 'Neuer Versuch …', .3) : load.set(.05, 'Vermittlung wird angerufen …', .3);
+  if (n === 1) load.set(.3, 'Raum wird gesucht …', .5);
+  if (n === 2) load.set(.5, 'Raum gefunden, Handys verbinden sich …', .85);
+  if (n === 3) load.set(0, 'Suche einen Weg durch das Netz …', .85);
+}
 const p2p = SERVER ? null : new P2P({
-  opened, receive,
+  opened, receive, step: joinStep,
   lostLink: () => toast('Verbindung unterbrochen, verbinde neu …', true),
   failed: m => { pending = null; on.lost(); toast(m); }, info: m => toast(m),
 });
 function connect() {
-  if (p2p) { if (backRoom && !p2p.wasHost) p2p.join(backRoom); else { remember(null); if (autoJoin) { const code = autoJoin; autoJoin = null; send({ t: 'join', code, ...profile() }); } } return; }
+  if (p2p) { if (backRoom && !p2p.wasHost) { joinShow(backRoom); p2p.join(backRoom); } else { remember(null); if (autoJoin) { const code = autoJoin; autoJoin = null; send({ t: 'join', code, ...profile() }); } } return; }
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
   ws.onopen = opened; ws.onmessage = e => receive(e.data);
   ws.onclose = () => { toast('Verbindung unterbrochen, verbinde neu …', true); setTimeout(connect, Math.min(3000, 400 + 400 * retry++)); };
@@ -62,11 +72,16 @@ const on = {
   hi(m) { urls = m.urls; if (pending) { send(pending); pending = autoJoin = null; } else if (!backRoom && autoJoin) send({ t: 'join', code: autoJoin, ...profile() }); autoJoin = null; },
   pong(m) { const n = performance.now(), rtt = n - m.a; if (rtt <= bestRtt + 1) { bestRtt = rtt; offset = m.T + rtt / 2 - n; } else bestRtt += .5; },
   rooms(m) { $('rooms').replaceChildren(...m.list.map(r => { const b = document.createElement('button'); b.textContent = r.open ? `Mitfahren bei ${r.host}` : `${r.host} fährt gerade`; const s = document.createElement('span'); s.textContent = `${r.n}/8`; b.append(s); b.disabled = !r.open; b.onclick = () => { tap(); send({ t: 'join', code: r.code, ...profile() }); }; return b; })); },
-  err(m) { if (!room) p2p?.close(); toast(m.m); }, lost() { p2p?.close(); remember(null); endRace(); room = null; show('home'); },
-  left() { p2p?.close(); room = null; remember(null); endRace(); history.replaceState(null, '', location.pathname); show('home'); },
-  room(m) { room = m; remember(m.code); if (m.phase === 'lobby') { endRace(); show('lobby'); renderLobby(); } else if (m.phase === 'results') renderNext(); },
-  race(m) { startRace(m); }, go(m) { if (race) race.startAt = m.startAt; },
-  snap(m) { onSnap(m); }, ev(m) { onEvent(m); }, results(m) { showResults(m); },
+  err(m) { if (!race) load.hide(); if (!room) p2p?.close(); toast(m.m); }, lost() { hold = null; load.hide(); p2p?.close(); remember(null); endRace(); room = null; show('home'); },
+  left() { hold = null; load.hide(); p2p?.close(); room = null; remember(null); endRace(); history.replaceState(null, '', location.pathname); show('home'); },
+  room(m) { room = m; remember(m.code); if (m.phase === 'lobby') { endRace(); show('lobby'); renderLobby(); load.hide(); } else if (m.phase === 'results') { load.hide(); renderNext(); } },
+  async race(m) {
+    const q = hold = []; load.show(`${TRACKS[m.track].name} wird gebaut …`, .1); load.set(.1, '', .4); await paint(); if (hold !== q) return; // inzwischen verlassen
+    try { startRace(m); } finally { hold = null; } load.set(.6, 'Gleich geht es los …', .9); if (m.startAt) load.hide(); for (const t of q) receive(t);
+  },
+  ready(m) { load.set(.6 + .4 * m.n / m.of, m.n < m.of ? `Warte auf Mitspieler: ${m.n} von ${m.of} bereit` : 'Alle bereit!'); },
+  go(m) { if (race) race.startAt = m.startAt; load.hide(); },
+  snap(m) { onSnap(m); }, ev(m) { onEvent(m); }, results(m) { load.hide(); showResults(m); },
 };
 
 // ---------- Menues ----------
@@ -257,4 +272,4 @@ function updateRace(dt, t) {
 }
 if (Q.has('debug')) window.KK = { get race() { return race; }, get room() { return room; }, snd, send, get track() { return track; }, get ratio() { return ratio; }, get tier() { return pipe.tier; }, renderer };
 $('share').hidden = !navigator.share; if (p2p) $('invnote').textContent = HOSTNOTE;
-show('home'); loadWorld(0); connect(); requestAnimationFrame(frame);
+show('home'); load.set(.88, 'Strecke wird gebaut …'); await paint(); loadWorld(0); requestAnimationFrame(frame); load.set(.96, 'Gleich fertig …'); await paint(); load.hide(); connect();

@@ -223,7 +223,7 @@ export function connect(out) {
         case 'opt': if (host && r.phase === 'lobby') { if (TRACKS[m.track]) r.track = m.track; if (SIZES.includes(m.size)) r.size = m.size; if ([1, 2, 3, 5].includes(m.laps)) r.laps = m.laps; if (typeof m.bots === 'boolean') r.bots = m.bots; r.sync(); } break;
         case 'start': if (host) r.start(); break;
         case 'next': if (host && r.phase === 'results') r.toLobby(true); break;
-        case 'loaded': if (p) p.loaded = true; break;
+        case 'loaded': if (p && r.phase === 'loading') { p.loaded = true; const l = r.players.filter(q => q.client); r.cast({ t: 'ready', n: l.filter(q => q.loaded).length, of: l.length }); } break;
         case 'use': if (p) r.use(p); break;
         case 's': if (p?.k && (r.phase === 'race' || r.phase === 'results') && now() >= r.startAt) { if (m.n && m.n < p.seq) break; p.seq = num(m.n); p.k.x = num(m.x, p.k.x); p.k.z = num(m.z, p.k.z); p.vis = num(m.r); p.k.h = p.k.m = num(m.h); p.k.v = num(m.v); p.fl = num(m.f) & 923; p.k.lift = Math.max(-7, Math.min(7, num(m.y))); } break;
       }

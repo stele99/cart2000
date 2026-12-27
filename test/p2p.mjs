@@ -1,7 +1,7 @@
 // Pages-Fassung: falscher Code, Beitritt, Neuladen im Rennen, voller Raum, Gastgeber geht, Alleinfahrt ohne Vermittlung
 import { createRequire } from 'node:module'; import assert from 'node:assert'; const { chromium } = createRequire('/')('playwright');
 const [url, port] = process.argv.slice(2), b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), errs = [];
-const page = async (port, n) => { const c = await b.newContext({ viewport: { width: 320, height: 160 }, hasTouch: true, isMobile: true }); await c.addInitScript(port => { window.KK_PEER = { host: location.hostname, port, path: '/', secure: false, config: { iceServers: [] } }; }, +port); const p = await c.newPage(); p.setDefaultTimeout(25000); p.on('pageerror', e => errs.push(n + e.message)); return p; };
+const page = async (port, n) => { const c = await b.newContext({ viewport: { width: 320, height: 160 }, hasTouch: true, isMobile: true }); await c.addInitScript(port => { window.KK_NODRAW = true; window.KK_PEER = { host: location.hostname, port, path: '/', secure: false, config: { iceServers: [] } }; }, +port); const p = await c.newPage(); p.setDefaultTimeout(25000); p.on('pageerror', e => errs.push(n + e.message)); return p; };
 const lob = '#lobby:not([hidden])', A = await page(port, 'A'), B = await page(port, 'B');
 await B.goto(url + '?auto&debug&raum=QQQQ'); await B.waitForFunction(() => /gibt es nicht/.test(document.querySelector('#toast').textContent)); console.log('OK falscher Code gemeldet');
 await A.goto(url + '?auto&debug'); await A.waitForFunction(() => window.KK); await A.tap('#create'); await A.waitForSelector(lob); const code = await A.textContent('#lcode'); console.log('Adresse', await A.textContent('#url'));

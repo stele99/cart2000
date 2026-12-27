@@ -7,6 +7,9 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><meta name="apple-mobile-web-app-title" content="Kurvenkracher"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="style.css"></head><body>
 <canvas id="gl"></canvas>
+<div id="load"><p class="logo">Kurvenkracher</p>
+  <div class="lane" role="progressbar" aria-label="Ladefortschritt" aria-valuemin="0" aria-valuemax="100"><i></i><svg viewBox="0 0 64 36" aria-hidden="true"><path d="M4 20h34l6-8h8l8 8v8H4z" fill="#ff7a1a" stroke="#1b1a26" stroke-width="3" stroke-linejoin="round"/><circle cx="27" cy="11" r="8" fill="#ffd23f" stroke="#1b1a26" stroke-width="3"/><circle cx="15" cy="28" r="7" fill="#1b1a26" stroke="#fff8ec" stroke-width="2"/><circle cx="49" cy="28" r="7" fill="#1b1a26" stroke="#fff8ec" stroke-width="2"/></svg></div>
+  <p><b id="loadp">0 %</b> <span id="loadt" role="status">Spiel wird geladen …</span></p><button id="loadx" hidden>Abbrechen</button></div>
 
 <section id="home" class="screen">
   <h1>Kurven<br>kracher</h1>
@@ -55,5 +58,26 @@
 
 <button id="mute" aria-label="Ton an oder aus"></button><button id="full" aria-label="Vollbild">⛶</button>
 <div id="toast" role="status"></div>
-<script src="vendor/qrcode.js"></script><script type="module" src="js/main.js"></script>
+<script>
+// Ladebalken: beim Oeffnen echte Bytes, spaeter vom Spiel gesteuert (Beitritt, Rennstart)
+window.KKL = (() => {
+  const $ = id => document.getElementById(id), box = $('load'), lane = box.querySelector('.lane'); let p = 0, cap = 0, timer = 0;
+  const draw = () => { const v = Math.round(p * 100); lane.style.setProperty('--p', p); lane.setAttribute('aria-valuenow', v); $('loadp').textContent = v + ' %'; };
+  const L = {
+    on: true,
+    set(v, text, upTo) { if (!L.on) return; p = Math.max(p, Math.min(1, v)); cap = upTo || 0; if (text) $('loadt').textContent = text; draw(); }, // upTo: bis dahin langsam weiterkriechen
+    show(text, v, cancel) { L.on = true; p = v || 0; cap = 0; $('loadt').textContent = text; $('loadx').hidden = !cancel; $('loadx').onclick = cancel || null; box.classList.remove('off'); draw(); clearInterval(timer); timer = setInterval(() => { if (cap > p) { p += (cap - p) * .035; draw(); } }, 150); },
+    hide() { if (!L.on) return; p = 1; draw(); L.on = false; clearInterval(timer); box.classList.add('off'); },
+    fail() { $('loadt').textContent = 'Laden hat nicht geklappt. Prüfe dein Internet.'; $('loadx').textContent = 'Nochmal versuchen'; $('loadx').hidden = false; $('loadx').onclick = () => location.reload(); },
+  };
+  return L;
+})();
+(async () => {
+  const files = ['vendor/three.js', 'js/main.js', 'js/world.js', 'js/kart.js', 'js/audio.js', 'js/p2p.js', 'js/pbr.js', 'js/post.js', 'js/mode.js', 'shared/room.js', 'shared/track.js', 'shared/physics.js'], total = 940000; let got = 0;
+  const add = n => { got += n; KKL.set(Math.min(.85, got / total * .85), 'Spiel wird geladen …'); };
+  await Promise.all(files.map(async f => { try { const r = await fetch(f), b = r.body && r.body.getReader(); if (!b) return add((await r.arrayBuffer()).byteLength); for (;;) { const { done, value } = await b.read(); if (done) break; add(value.length); } } catch {} }));
+  const s = document.createElement('script'); s.type = 'module'; s.src = 'js/main.js'; s.onerror = KKL.fail; document.body.append(s);
+})();
+</script>
+<script src="vendor/qrcode.js"></script>
 </body></html>

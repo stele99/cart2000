@@ -65,20 +65,21 @@ export class P2P {
 
   // ---------- Mitspieler ----------
   async join(raw, tries = 0) {
-    const code = String(raw).toUpperCase().trim(); if (!tries) this.close(); const g = this.gen;
+    const code = String(raw).toUpperCase().trim(); if (!tries) this.close(); const g = this.gen; this.cb.step?.(0, tries > 0);
     let done = false; const again = fatal => {
       if (done || g !== this.gen) return; done = true; clearTimeout(limit); clearTimeout(slow); clearInterval(this.watch); const was = this.open; this.open = false; this.peer?.destroy(); this.peer = null;
       if (was) { this.had = true; tries = 0; }
       if (tries >= (this.had ? 4 : 1)) { const m = this.had ? 'Der Gastgeber ist nicht mehr erreichbar.' : fatal || HOTSPOT; this.close(); return this.cb.failed(m); }
       if (this.had) this.cb.lostLink(); setTimeout(() => { if (g === this.gen) this.join(code, tries + 1); }, 1200);
     };
-    const limit = setTimeout(() => again(), 20000); const slow = setTimeout(() => { if (!done && !this.open && g === this.gen) this.cb.info('Suche einen Weg durch das Netz …'); }, 5000);
+    const limit = setTimeout(() => again(), 20000); const slow = setTimeout(() => { if (!done && !this.open && g === this.gen) this.cb.step?.(3); }, 5000);
     let peer; try { peer = await make(); } catch { return again('Keine Internetverbindung.'); }
     if (g !== this.gen || done) return peer.destroy(); this.peer = peer;
     peer.on('error', e => { if (!this.open || done) again(e.type === 'peer-unavailable' ? `Raum ${code} gibt es nicht (mehr).` : 'Vermittlungsdienst nicht erreichbar.'); });
     peer.on('open', () => {
       if (this.main?.open && this.main.peerRef === peer) return;
-      const m = this.main = peer.connect(PREFIX + code, { label: 'main', serialization: 'raw', reliable: true }); m.peerRef = peer;
+      const m = this.main = peer.connect(PREFIX + code, { label: 'main', serialization: 'raw', reliable: true }); m.peerRef = peer; this.cb.step?.(1);
+      const found = setInterval(() => { if (done || this.open || g !== this.gen) return clearInterval(found); if (m.peerConnection?.remoteDescription) { clearInterval(found); this.cb.step?.(2); } }, 150);
       m.on('open', () => {
         if (done || g !== this.gen) return; clearTimeout(limit); clearTimeout(slow); this.open = true; this.seen = performance.now();
         this.fast = peer.connect(PREFIX + code, { label: 'fast', serialization: 'raw', reliable: false }); this.fast.on('data', got);

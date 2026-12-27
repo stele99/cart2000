@@ -1,5 +1,5 @@
 // Offline-Speicher. Online gilt immer die neueste Fassung, sonst (oder bei sehr langsamem Netz) die gespeicherte.
-const CACHE = 'kurvenkracher-10';
+const CACHE = 'kurvenkracher-11';
 const FILES = ['./', 'netz.html', 'style.css', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
   'music/neon.mp3', 'music/turbo.mp3', 'music/valley.mp3', 'music/sunlit.mp3',
   'js/audio.js', 'js/kart.js', 'js/main.js', 'js/mode.js', 'js/p2p.js', 'js/pbr.js', 'js/post.js', 'js/world.js',
