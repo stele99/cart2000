@@ -4,13 +4,22 @@ import * as hub from '../shared/room.js';
 const PREFIX = 'kurvenkracher-cart2000-', ABC = 'ABCDEFGHKLMNPRSTUVWXYZ';
 const newCode = () => Array.from({ length: 4 }, () => ABC[Math.random() * ABC.length | 0]).join('');
 const FAST = new Set(['s', 'snap', 'ping', 'pong']); // duerfen einander ueberholen, kein Warten auf verlorene Pakete
+// Wege durch Mobilfunknetze: STUN findet die oeffentliche Adresse, TURN (die freien Server von PeerJS) reicht Daten weiter, wenn es direkt nicht geht
+const T1 = 'turn:eu-0.turn.peerjs.com:3478', T2 = 'turn:us-0.turn.peerjs.com:3478';
+const NET = { config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }, { urls: [T1, T1 + '?transport=tcp', T2], username: 'peerjs', credential: 'peerjsp' }], sdpSemantics: 'unified-plan' } };
+const HOTSPOT = 'Die Verbindung klappt in diesem Netz nicht. Tipp: Ein Handy schaltet den Hotspot ein, die anderen gehen in dieses WLAN.';
+const full = c => (c.dataChannel?.bufferedAmount || 0) > 12000; // Leitung verstopft: alte Positionen weglassen statt stauen
 let lib; const loadPeer = () => lib ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = new URL('../vendor/peerjs.js', import.meta.url); s.onload = () => ok(window.Peer); s.onerror = () => { lib = null; no(new Error('peerjs')); }; document.head.append(s); });
-const make = async id => { const Peer = await loadPeer(), o = window.KK_PEER; return id ? new Peer(id, o) : new Peer(o); }; // KK_PEER: nur fuer Tests
+const make = async id => { const Peer = await loadPeer(), o = window.KK_PEER || NET; return id ? new Peer(id, o) : new Peer(o); }; // KK_PEER: nur fuer Tests
 const flag = v => { try { v === undefined || (v ? sessionStorage.kk_host = '1' : delete sessionStorage.kk_host); return sessionStorage.kk_host === '1'; } catch { return false; } };
 
 export class P2P {
   constructor(cb) { this.cb = cb; this.open = false; this.gen = 0; this.wasHost = flag(); flag(false); }
-  send(m) { const s = JSON.stringify(m); if (this.local) { const g = this.gen; queueMicrotask(() => { if (g === this.gen) this.local.receive(s); }); } else { const c = FAST.has(m.t) && this.fast?.open ? this.fast : this.main; if (c?.open) c.send(s); } }
+  send(m) { const s = JSON.stringify(m); if (this.local) { const g = this.gen; queueMicrotask(() => { if (g === this.gen) this.local.receive(s); }); } else { const c = FAST.has(m.t) && this.fast?.open ? this.fast : this.main; if (c?.open && !(m.t === 's' && full(c))) c.send(s); } }
+  // Mitspieler: laeuft die Verbindung direkt oder ueber einen Vermittler?
+  async route() {
+    try { const st = await this.main.peerConnection.getStats(); let pair; st.forEach(r => { if (r.type === 'candidate-pair' && r.state === 'succeeded' && (r.nominated || r.selected)) pair = r; }); if (!pair) return ''; return [pair.localCandidateId, pair.remoteCandidateId].some(i => st.get(i)?.candidateType === 'relay') ? 'über Vermittler' : 'direkt'; } catch { return ''; }
+  }
 
   // ---------- Gastgeber ----------
   host() {
@@ -41,7 +50,7 @@ export class P2P {
       if (c.label === 'main') {
         this.guests.get(c.peer)?.end();
         const x = { main: c, fast: this.early?.peer === c.peer ? this.early : null, seen: performance.now() }; this.early = null;
-        x.link = hub.connect(s => { const f = x.fast?.open && (s.startsWith('{"t":"snap"') || s.startsWith('{"t":"pong"')); try { (f ? x.fast : x.main).send(s); } catch {} });
+        x.link = hub.connect(s => { const f = x.fast?.open && (s.startsWith('{"t":"snap"') || s.startsWith('{"t":"pong"')); const c = f ? x.fast : x.main; if (s.startsWith('{"t":"snap"') && full(c)) return; try { c.send(s); } catch {} });
         x.end = () => { if (this.guests?.get(c.peer) === x) this.guests.delete(c.peer); x.link.close(); x.main.close(); x.fast?.close(); };
         this.guests.set(c.peer, x); c.on('close', x.end); c.on('error', x.end);
       } else { const x = this.guests.get(c.peer); if (x) x.fast = c; else this.early = c; }
@@ -53,12 +62,12 @@ export class P2P {
   async join(raw, tries = 0) {
     const code = String(raw).toUpperCase().trim(); if (!tries) this.close(); const g = this.gen;
     let done = false; const again = fatal => {
-      if (done || g !== this.gen) return; done = true; clearTimeout(limit); clearInterval(this.watch); const was = this.open; this.open = false; this.peer?.destroy(); this.peer = null;
+      if (done || g !== this.gen) return; done = true; clearTimeout(limit); clearTimeout(slow); clearInterval(this.watch); const was = this.open; this.open = false; this.peer?.destroy(); this.peer = null;
       if (was) { this.had = true; tries = 0; }
-      if (tries >= (this.had ? 3 : 1)) { const m = this.had ? 'Der Gastgeber ist nicht mehr erreichbar.' : fatal || 'Verbindung zum Gastgeber klappt nicht. Seid ihr im selben WLAN?'; this.close(); return this.cb.failed(m); }
+      if (tries >= (this.had ? 4 : 1)) { const m = this.had ? 'Der Gastgeber ist nicht mehr erreichbar.' : fatal || HOTSPOT; this.close(); return this.cb.failed(m); }
       if (this.had) this.cb.lostLink(); setTimeout(() => { if (g === this.gen) this.join(code, tries + 1); }, 1200);
     };
-    const limit = setTimeout(() => again(), 12000);
+    const limit = setTimeout(() => again(), 20000); const slow = setTimeout(() => { if (!done && !this.open && g === this.gen) this.cb.info('Suche einen Weg durch das Netz …'); }, 5000);
     let peer; try { peer = await make(); } catch { return again('Keine Internetverbindung.'); }
     if (g !== this.gen || done) return peer.destroy(); this.peer = peer;
     peer.on('error', e => { if (!this.open || done) again(e.type === 'peer-unavailable' ? `Raum ${code} gibt es nicht (mehr).` : 'Vermittlungsdienst nicht erreichbar.'); });
@@ -66,7 +75,7 @@ export class P2P {
       if (this.main?.open && this.main.peerRef === peer) return;
       const m = this.main = peer.connect(PREFIX + code, { label: 'main', serialization: 'raw', reliable: true }); m.peerRef = peer;
       m.on('open', () => {
-        if (done || g !== this.gen) return; clearTimeout(limit); this.open = true; this.seen = performance.now();
+        if (done || g !== this.gen) return; clearTimeout(limit); clearTimeout(slow); this.open = true; this.seen = performance.now();
         this.fast = peer.connect(PREFIX + code, { label: 'fast', serialization: 'raw', reliable: false }); this.fast.on('data', got);
         clearInterval(this.watch); this.watch = setInterval(() => { if (performance.now() - this.seen > 12000) again(); }, 2000);
         this.cb.opened();

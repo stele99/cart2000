@@ -80,7 +80,15 @@ const face = i => { if (i === 6) return '<svg class="face" viewBox="0 0 32 32" a
 const minis = TRACKS.map(t => { const k = new Track(t.id); let d = ''; for (let i = 0; i < k.n; i += 6) d += `${d ? 'L' : 'M'}${(-k.x[i]).toFixed(0)} ${(-k.z[i]).toFixed(0)}`; return `<svg viewBox="-165 -155 330 310" aria-hidden="true"><path d="${d}Z" fill="none" stroke="#1b1a26" stroke-width="20" stroke-linejoin="round"/></svg>`; });
 const li = (p, extra, cls = '') => { const l = document.createElement('li'); l.className = cls; l.innerHTML = face(p.driver); const n = document.createElement('span'); n.className = 'n'; n.textContent = p.name; const s = document.createElement('small'); s.textContent = extra; l.append(n, s); return l; };
 let lobbyKarts = [], qrFor = '';
+// Mitspieler sehen in der Lobby, wie gut die Verbindung ist
+setInterval(async () => {
+  if (!p2p || p2p.local || !p2p.open || !room || race) return; const way = await p2p.route(); if (!room || race || p2p.local) return;
+  const ms = Math.round(bestRtt); $('invnote').textContent = `Verbindung${way ? ' ' + way : ''}: ${ms} ms, ${ms < 90 ? 'sehr gut' : ms < 180 ? 'gut' : 'langsam, Gegner können ruckeln'}.`;
+}, 2000);
+const HOSTNOTE = 'Code scannen oder Link teilen. Klappt im WLAN und meist auch über Mobilfunk. Falls nicht: Hotspot einschalten, die anderen gehen hinein. Dein Handy leitet das Rennen: Seite offen lassen.';
 function renderLobby() {
+  if (p2p?.local) $('invnote').textContent = HOSTNOTE;
+ 
   const host = room.host === room.you, me = room.players.find(p => p.id === room.you); $('lcode').textContent = room.code;
   const items = room.players.map(p => li(p, [p.id === room.host ? 'Gastgeber' : '', p.points ? p.points + ' P.' : ''].filter(Boolean).join(' · '), p.id === room.you ? 'me' : ''));
   { const n = room.size - items.length, l = document.createElement('li'); l.className = 'empty'; l.textContent = n > 0 && room.bots ? `+ ${n} Computergegner` : items.length < 8 ? 'Platz für Mitspieler' : ''; if (l.textContent) items.push(l); }
@@ -150,7 +158,9 @@ const fmt = ms => { const t = Math.floor(ms / 100); return `${Math.floor(t / 600
 let msgT; const flash = (m, ms = 1500) => { $('msg').textContent = m; $('msg').style.opacity = 1; clearTimeout(msgT); msgT = setTimeout(() => { $('msg').style.opacity = 0; }, ms); };
 function setItem(i, force, n = 1) { if (!race || (race.item === i && race.ammo === n && !force)) return; race.ammo = n; if (race.item === 9 && i) snd.play('got'); race.item = i; const b = $('item'); b.classList.toggle('has', i > 0 && i < 9); b.innerHTML = i === 9 ? '…' : i ? `<svg viewBox="0 0 50 50">${ICONS[i]}</svg>${n > 1 ? `<b>${n}</b>` : ''}` : 'Item'; b.setAttribute('aria-label', INAMES[i] ? INAMES[i] + ' benutzen' : 'Kein Item'); }
 function onSnap(m) {
-  if (!race || race.snaps.at(-1)?.T >= m.T) return; race.snaps.push(m); if (race.snaps.length > 12) race.snaps.shift();
+  if (!race || race.snaps.at(-1)?.T >= m.T) return; race.snaps.push(m);
+  { const late = srvNow() - m.T, want = Math.min(380, Math.max(90, late + 45)); race.lag ||= 90; race.lag = want > race.lag ? race.lag + (want - race.lag) * .35 : race.lag + (want - race.lag) * .012; } // unruhiges Netz: mehr Puffer, damit Gegner nicht springen
+  if (race.snaps.length > 20) race.snaps.shift();
   world.crystals.forEach((c, i) => { c.userData.off = m.c.includes(i); }); race.traps = m.o.filter(o => o[1] !== 3).map(o => ({ x: o[2], z: o[3] }));
   for (const a of m.k) { const k = race.karts.get(a[0]); if (!k) continue; k.rank = a[7]; k.total = a[6]; k.shield = !!(a[5] & 4); k.slowed = !!(a[5] & 64); if (k.own) { setItem(a[8], false, a[9]); race.fin = !!(a[5] & 32); const lap = Math.floor(a[6] / track.len); if (lap > race.lap && !race.fin) { race.lap = lap; snd.play('lap'); const last = lap === race.laps - 1; flash(last ? 'Letzte Runde!' : `Runde ${lap + 1}`); if (last) snd.setTempo(1.12); } } }
   const seen = new Set(); for (const [id, type, x, z] of m.o) { seen.add(id); let o = race.things.get(id); if (!o) { o = { o: makeThing(type), type, x, z }; scene.add(o.o); o.o.position.set(x, track.project(x, z).y + (type === 3 ? .9 : 0), z); race.things.set(id, o); } o.x = x; o.z = z; } for (const [id, o] of race.things) if (!seen.has(id)) { if (o.type === 3) fx.emit(o.o.position.x, o.o.position.y, o.o.position.z, '#7df3ff', 14, 5, 5); scene.remove(o.o); race.things.delete(id); }
@@ -204,7 +214,7 @@ function updateRace(dt, t) {
     race.count = c;
   }
   // Andere Karts: 90 ms in der Vergangenheit zwischen zwei Paketen einblenden
-  const rt = T0 - 90, S = race.snaps; let a = S[0], b = S[S.length - 1]; for (let i = 0; i < S.length - 1; i++) if (S[i].T <= rt && S[i + 1].T >= rt) { a = S[i]; b = S[i + 1]; break; } if (b && rt > b.T) a = S[S.length - 2] || b;
+  const rt = T0 - (race.lag = race.lag || 90), S = race.snaps; let a = S[0], b = S[S.length - 1]; for (let i = 0; i < S.length - 1; i++) if (S[i].T <= rt && S[i + 1].T >= rt) { a = S[i]; b = S[i + 1]; break; } if (b && rt > b.T) a = S[S.length - 2] || b;
   if (b) { const f = b.T > a.T ? Math.max(0, Math.min(2.5, (rt - a.T) / (b.T - a.T))) : 1; for (const o of others) { if (o.own) continue; const p = a.k.find(q => q[0] === o.id), q = b.k.find(q => q[0] === o.id); if (!p || !q) continue; const s = o.st, oldR = s.r; s.x = p[1] + (q[1] - p[1]) * f; s.z = p[2] + (q[2] - p[2]) * f; s.r = lerpA(p[3], q[3], Math.min(1, f)); s.v = q[4]; const g = track.project(s.x, s.z, o.hint ?? -1); o.hint = g.i; const lp = p[5] & 512, lq = q[5] & 512, e = Math.min(1, f), la = lp || !lq ? p[10] || 0 : 0, lb = lq ? q[10] || 0 : lp ? 6.283 : q[10] || 0; let lift = la + (lb - la) * e, w = 0; if (lp || lq) { w = lift; lift = LOOP * (1 - Math.cos(w)); } s.y = g.y + lift; s.pitch = pitchAt(g.s, s.r, g.h) + (w ? (s.lift = lift, s.tilt = 0, w) : tiltOf(s, lift, dt)); s.boost = q[5] & 1; s.spin = q[5] & 2; s.rocket = q[5] & 256; s.drift = q[5] & 8; s.shield = o.shield; s.steer = (s.steer || 0) * .85 + Math.max(-1, Math.min(1, -angDiff(s.r, oldR) / dt / 1.6)) * .15; } }
   // Eigenes Kart
   if (run) {
@@ -246,5 +256,5 @@ function updateRace(dt, t) {
   }
 }
 if (Q.has('debug')) window.KK = { get race() { return race; }, get room() { return room; }, snd, send, get track() { return track; }, get ratio() { return ratio; }, get tier() { return pipe.tier; }, renderer };
-$('share').hidden = !navigator.share; if (p2p) $('invnote').textContent = 'Code scannen oder Link teilen. Im selben WLAN läuft es am flüssigsten. Dein Handy leitet das Rennen: Seite offen lassen.';
+$('share').hidden = !navigator.share; if (p2p) $('invnote').textContent = HOSTNOTE;
 show('home'); loadWorld(0); connect(); requestAnimationFrame(frame);
